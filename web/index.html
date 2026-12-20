@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>استوديو تعريب الألعاب</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">ض</div>
+        <div>
+          <div class="brand-title">استوديو التعريب</div>
+          <div class="brand-sub">واجهة سريعة وواضحة</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-tab="games">
+          <span>ألعابي</span>
+        </button>
+        <button class="nav-btn" data-tab="wizard" id="nav-wizard">
+          <span>خطوات التعريب</span>
+        </button>
+        <button class="nav-btn" data-tab="engines">
+          <span>دليل المحركات</span>
+        </button>
+        <button class="nav-btn" data-tab="settings">
+          <span>الإعدادات</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="active-project-mini" id="sidebar-project-mini">
+          <div class="mini-label">اللعبة الحالية</div>
+          <div class="mini-name" id="mini-project-name">لم تُفتح لعبة بعد</div>
+          <div class="mini-sub" id="mini-project-step">اختر لعبة للبدء</div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- TAB 1: GAMES -->
+      <section class="tab-panel active" id="tab-games">
+        <header class="page-header">
+          <div>
+            <h1>ألعابي</h1>
+            <p class="muted">اختر لعبة من القائمة أو افتح مجلدها يدوياً لتبدأ التعريب في 4 خطوات بسيطة.</p>
+          </div>
+          <button class="btn btn-secondary" id="btn-discover">إعادة الفحص</button>
+        </header>
+
+        <div class="quick-open-bar">
+          <input type="text" id="manual-path" class="input ltr-input" dir="ltr" placeholder="C:\EAGames\ItTakesTwo أو أي مجلد لعبة">
+          <button class="btn btn-secondary" id="btn-browse">اختيار مجلد</button>
+          <button class="btn btn-primary" id="btn-scan-manual">فتح اللعبة</button>
+        </div>
+
+        <div class="section-block" id="saved-projects-block">
+          <div class="section-head">
+            <h2>مشاريعك المحفوظة</h2>
+            <span class="pill" id="projects-count">0</span>
+          </div>
+          <div id="projects-grid" class="cards-grid"></div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-head">
+            <h2>الألعاب المكتشفة على الجهاز</h2>
+            <span class="pill" id="discovered-count">جاري البحث...</span>
+          </div>
+          <div id="discovered-grid" class="cards-grid">
+            <div class="empty-state">جاري فحص المتاجر (Steam · Xbox · EA · GOG · Epic)...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 4-STEP WIZARD -->
+      <section class="tab-panel" id="tab-wizard">
+        <div id="wizard-empty" class="empty-state large-empty">
+          <h2>اختر لعبة أولاً</h2>
+          <p class="muted">افتح أي لعبة من قسم «ألعابي» لتبدأ خطوات التعريب الأربع.</p>
+          <button class="btn btn-primary" data-jump="games">الذهاب إلى ألعابي</button>
+        </div>
+
+        <div id="wizard-shell" class="hidden">
+          <!-- Compact Game Header -->
+          <div class="game-banner">
+            <div class="game-banner-info">
+              <div class="game-banner-title" id="ws-game-name" dir="ltr">—</div>
+              <div class="badge-row">
+                <span class="badge" id="ws-store">—</span>
+                <span class="badge" id="ws-engine" dir="ltr">—</span>
+                <span class="badge" id="ws-ease">—</span>
+                <span class="badge badge-info hidden" id="ws-profile">—</span>
+              </div>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-rescan">تحديث الفحص</button>
+          </div>
+
+          <!-- Top 4-Step Stepper -->
+          <div class="stepper" role="tablist">
+            <button class="step-tab active" data-step="1">
+              <span class="step-num">1</span>
+              <span class="step-text">اللغة والاستخراج</span>
+            </button>
+            <button class="step-tab" data-step="2">
+              <span class="step-num">2</span>
+              <span class="step-text">التصدير والترجمة</span>
+            </button>
+            <button class="step-tab" data-step="3">
+              <span class="step-num">3</span>
+              <span class="step-text">الخط والمعاينة</span>
+            </button>
+            <button class="step-tab" data-step="4">
+              <span class="step-num">4</span>
+              <span class="step-text">التطبيق والحماية</span>
+            </button>
+          </div>
+
+          <!-- STEP 1: LANGUAGE & EXTRACT -->
+          <div class="wizard-step active" id="step-1">
+            <div class="card">
+              <div class="card-title">اختيار اللغة المصدر واللغة التي سنحقن فيها</div>
+              <div id="ws-notes-strip" class="info-strip hidden"></div>
+
+              <div class="step1-source-row">
+                <label class="field">
+                  <span>استخراج النصوص من لغة:</span>
+                  <select id="sel-source-lang" class="input"></select>
+                </label>
+                <div class="new-lang-box" id="wrap-new-lang-toggle">
+                  <label class="inline-check">
+                    <input type="checkbox" id="chk-create-new">
+                    <span>إنشاء لغة جديدة بدلاً من استبدال لغة موجودة</span>
+                  </label>
+                  <input type="text" id="input-new-code" class="input ltr-input short-input hidden" dir="ltr" value="ar" placeholder="ar">
+                </div>
+              </div>
+
+              <div id="target-lang-section">
+                <div class="pane-title">اختر اللغة المستهدفة للحقن:</div>
+                <div id="target-langs-grid" class="lang-cards-grid"></div>
+              </div>
+
+              <div class="step-actions">
+                <button class="btn btn-primary btn-lg" id="btn-extract">استخراج النصوص والمتابعة</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 2: EXPORT / IMPORT / AI BATCH / REVIEW -->
+          <div class="wizard-step" id="step-2">
+            <div class="card">
+              <div class="progress-header">
+                <div>
+                  <div class="card-title no-margin">حالة الترجمة الحالية</div>
+                  <div class="muted small" id="ws-progress-text">0 / 0 بند مترجم</div>
+                </div>
+                <div class="progress-pct" id="ws-progress-pct">0%</div>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-bar-fill" id="ws-progress-fill" style="width:0%"></div>
+              </div>
+            </div>
+
+            <!-- Smart Category Filter -->
+            <div class="card" id="category-filter-card">
+              <div class="card-head-row">
+                <div>
+                  <div class="card-title no-margin">الفئات المطلوب ترجمتها أو تصديرها</div>
+                  <div class="muted small">الفئات غير المحددة تبقى بالإنجليزية الأصلية 100% عند التطبيق داخل اللعبة.</div>
+                </div>
+                <div class="cat-quick-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-cat-dialogue-only">المحادثات فقط</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-cat-all">تحديد الكل</button>
+                  <button type="button" class="btn btn-danger btn-sm" id="btn-clear-unchecked-cats">مسح ترجمة غير المحددة</button>
+                </div>
+              </div>
+              <div id="category-chips-row" class="cat-chips-row"></div>
+            </div>
+
+            <!-- Mode Toggle -->
+            <div class="mode-switch">
+              <button class="mode-btn active" data-tmode="external">ترجمة خارجية (Gemini / GPT / Grok / Excel)</button>
+              <button class="mode-btn" data-tmode="agent">وكيل LangChain الذكي (سياق + أسئلة للمستخدم)</button>
+              <button class="mode-btn" data-tmode="auto">ترجمة آلية سريعة (دفعات)</button>
+            </div>
+
+            <!-- MODE A: EXTERNAL (CHUNKED ZIP + REGULAR + IMPORT) -->
+            <div class="tmode-panel active" id="tmode-external">
+              <div class="two-col-grid">
+                <div class="card">
+                  <div class="card-title">تصدير النصوص لترجمتها بطريقتك</div>
+                  <div class="chunk-export-box">
+                    <div class="chunk-head">
+                      <strong>حزمة ZIP مقسّمة للذكاء الاصطناعي</strong>
+                      <span class="badge tier-very_easy">موصى به للملفات الكبيرة</span>
+                    </div>
+                    <p class="muted small">تقسّم الأوراق إلى ملفات صغيرة داخل <span dir="ltr">chunks/</span> مع ملف <span dir="ltr">00_README_FOR_AI.md</span> جاهز لـ Gemini و GPT و Grok.</p>
+                    <div class="chunk-controls">
+                      <label class="inline-num">
+                        <span>أسطر بكل ملف:</span>
+                        <input type="number" id="input-chunk-size" class="input num-input" value="100" min="10" max="500">
+                      </label>
+                      <label class="inline-check">
+                        <input type="checkbox" id="chk-chunk-untranslated" checked>
+                        <span>غير المترجم فقط</span>
+                      </label>
+                      <button class="btn btn-primary btn-sm" id="btn-export-chunks">تصدير ZIP مقسّم</button>
+                    </div>
+                  </div>
+
+                  <div class="pane-title top-gap">صيغ التصدير الأخرى:</div>
+                  <div class="export-cards">
+                    <button class="export-tile" data-export="xlsx">
+                      <strong>Excel (.xlsx)</strong>
+                      <span class="muted small">الأسهل للمراجعة البشرية</span>
+                    </button>
+                    <button class="export-tile" data-export="json_zip">
+                      <strong>JSON ZIP</strong>
+                      <span class="muted small">ملف لكل ورقة</span>
+                    </button>
+                    <button class="export-tile" data-export="json_unified">
+                      <strong>JSON موحّد</strong>
+                      <span class="muted small">كل الأوراق في ملف واحد</span>
+                    </button>
+                    <button class="export-tile" data-export="csv">
+                      <strong>CSV</strong>
+                      <span class="muted small">Google Sheets</span>
+                    </button>
+                    <button class="export-tile" data-export="po">
+                      <strong>Gettext PO</strong>
+                      <span class="muted small">برامج الترجمة</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="card-title">رفع ملف الترجمة الجاهز</div>
+                  <p class="muted small bottom-gap">ارفع ZIP الأجزاء المترجمة أو أي ملف <span dir="ltr">*__part_001.json</span> — تُدمج تلقائياً في الورقة الأصلية.</p>
+                  <div class="import-drop big-drop" id="import-drop">
+                    <input type="file" id="import-file" accept=".zip,.json,.csv,.xlsx,.po" hidden>
+                    <div class="drop-icon">↑</div>
+                    <div><strong>اسحب ملف الترجمة هنا</strong></div>
+                    <div class="muted small">ZIP · JSON · CSV · XLSX · PO</div>
+                    <button class="btn btn-secondary btn-sm top-gap" id="btn-choose-import">اختيار ملف من الجهاز</button>
+                  </div>
+                  <div id="import-result" class="result-banner hidden"></div>
+                  <div class="qa-inline-row">
+                    <button class="btn btn-secondary btn-sm" id="btn-validate">فحص الوسوم والجودة</button>
+                    <span class="muted small" id="qa-summary"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- MODE C: LANGCHAIN CONTEXT-AWARE AGENT -->
+            <div class="tmode-panel" id="tmode-agent">
+              <div class="card">
+                <div class="card-head-row">
+                  <div>
+                    <div class="card-title no-margin">وكيل التوطين الذكي (LangChain Agent)</div>
+                    <div class="muted small">وكيل ثابت بـ <strong>KV-Cache</strong> يجمع المشاهد الصغيرة ديناميكياً، يحفظ سريعاً بـ <strong>JSONL WAL</strong>، يوزّع العمل على ثريدات متوازية، ويترك الأسئلة الغامضة لك بدلاً من التخمين.</div>
+                  </div>
+                  <div class="badge-row">
+                    <span class="badge tier-very_easy" id="agent-lc-badge">LangChain</span>
+                    <span class="badge badge-info">KV-Cache · WAL</span>
+                  </div>
+                </div>
+                <div class="muted small top-gap">يستخدم نفس المورّد والنموذج المحدّد في تبويب «ترجمة آلية سريعة» (أضف API أو LM Studio من الإعدادات فقط).</div>
+                <div class="batch-controls top-gap">
+                  <label class="field" title="يدمج المشاهد الصغيرة تلقائياً حتى ميزانية توكنز متوازنة أو هذا الحد">
+                    <span>حد أقصى للأسطر بالدفعة</span>
+                    <input type="number" id="agent-scene-batch" class="input num-input" value="24" min="1" max="30">
+                  </label>
+                  <label class="field" title="1–4 للمحلي، 4–8 للسحابي">
+                    <span>ثريدات بالتوازي</span>
+                    <input type="number" id="agent-workers" class="input num-input" value="4" min="1" max="8">
+                  </label>
+                  <label class="field">
+                    <span>حد أقصى للتجربة (0 = الكل)</span>
+                    <input type="number" id="agent-max-entries" class="input num-input" value="0" min="0" max="50000">
+                  </label>
+                  <label class="field">
+                    <span>الأسلوب واللهجة</span>
+                    <select id="agent-style-preset" class="input"></select>
+                  </label>
+                </div>
+                <label class="field full top-gap">
+                  <span>سياق اللعبة وتعريف الشخصيات (اختياري — مثال: <span dir="ltr">Hero=البطل (ذكر)، Companion=المرافق (أنثى)</span>)</span>
+                  <textarea id="agent-context-notes" class="input textarea" rows="2" placeholder="Hero=البطل (ذكر)&#10;Companion=المرافق (أنثى)"></textarea>
+                </label>
+                <div class="patch-actions top-gap">
+                  <button class="btn btn-primary" id="btn-agent-start">بدء الوكيل (غير المترجم)</button>
+                  <button class="btn btn-secondary" id="btn-agent-discover">اكتشاف الشخصيات والنمط بالوكيل</button>
+                  <button class="btn btn-secondary" id="btn-agent-scan-defects">فحص العيوب في المترجم</button>
+                  <button class="btn btn-secondary" id="btn-agent-fix-defects">إصلاح المعيبة فقط</button>
+                  <button class="btn btn-secondary hidden" id="btn-agent-pause">إيقاف مؤقت</button>
+                  <button class="btn btn-danger hidden" id="btn-agent-stop">إيقاف</button>
+                </div>
+                <div id="agent-discovery-summary" class="result-banner hidden top-gap"></div>
+                <div id="agent-defects-summary" class="result-banner hidden top-gap"></div>
+                <div id="agent-status-box" class="ai-status-box hidden">
+                  <div class="progress-header">
+                    <span id="agent-status-label" class="small">جاهز</span>
+                    <span id="agent-status-pct" class="small">0%</span>
+                  </div>
+                  <div class="progress-bar">
+                    <div class="progress-bar-fill" id="agent-progress-fill" style="width:0%"></div>
+                  </div>
+                  <div id="agent-metrics-strip" class="badge-row top-gap"></div>
+                  <pre id="agent-logs-box" class="ai-logs"></pre>
+                </div>
+                <div id="agent-last-eval" class="result-banner hidden top-gap"></div>
+              </div>
+
+              <div class="card" id="agent-characters-card">
+                <div class="card-head-row">
+                  <div>
+                    <div class="card-title no-margin">مكتبة اللعبة وعمل الـ Harness</div>
+                    <div class="muted small">مقارنة تلقائية بين أسماء المحادثات ومصادر اللعبة (Fandom / Wikipedia / تحليل محلي).</div>
+                  </div>
+                  <div class="badge-row">
+                    <span class="badge badge-info" id="agent-wiki-badge">غير مفحوصة بعد</span>
+                    <span class="badge" id="agent-characters-count">0</span>
+                  </div>
+                </div>
+                <div id="agent-harness-pipeline" class="badge-row top-gap">
+                  <span class="badge" id="pipe-local">1. استخراج محلي</span>
+                  <span class="muted small">←</span>
+                  <span class="badge" id="pipe-wiki">2. مكتبة الويكي</span>
+                  <span class="muted small">←</span>
+                  <span class="badge" id="pipe-match">3. مطابقة وفصل</span>
+                  <span class="muted small">←</span>
+                  <span class="badge" id="pipe-loop">4. ترجمة + تقييم</span>
+                </div>
+                <div id="agent-library-stats" class="badge-row top-gap"></div>
+                <div class="pane-title top-gap">الشخصيات المكتشفة (مقارنة بالمحادثات ومكتبة اللعبة)</div>
+                <div id="agent-characters-list" class="badge-row muted small">لم تُكتشف شخصيات بعد — اضغط «اكتشاف الشخصيات والنمط بالوكيل».</div>
+                <div class="pane-title top-gap">الأماكن والأحداث المستبعدة (ليست شخصيات) <span class="badge" id="agent-ignored-count">0</span></div>
+                <div id="agent-ignored-list" class="badge-row muted small">لا توجد عناصر مستبعدة بعد — اضغط «اكتشاف الشخصيات والنمط بالوكيل».</div>
+              </div>
+
+              <div class="card" id="agent-questions-card">
+                <div class="card-head-row">
+                  <div class="card-title no-margin">أسئلة الوكيل للمستخدم (محتاجة قرارك)</div>
+                  <div class="badge-row">
+                    <span class="badge badge-info" id="agent-questions-count">0</span>
+                    <button type="button" class="btn btn-danger btn-sm" id="btn-agent-clear-questions">مسح كل الأسئلة</button>
+                  </div>
+                </div>
+                <div id="agent-questions-list" class="top-gap muted small">لا توجد أسئلة معلقة حالياً. أي سطر غامض أو صعب سيظهر هنا بدلاً من تخمين ترجمة خاطئة.</div>
+              </div>
+
+              <details class="card collapsible-card" id="agent-inspector-details">
+                <summary class="card-title clickable">أدوات الوكيل والبرومبت الفعلي (Tools &amp; Prompt Inspector)</summary>
+                <div class="top-gap">
+                  <div class="pane-title">الأدوات المتاحة للوكيل (Agent Tools)</div>
+                  <div id="agent-tools-list" class="top-gap muted small">افتح القائمة لتحميل الأدوات والبرومبت الفعلي...</div>
+                  <div class="pane-title top-gap">برومبت الترجمة وإعادة الصياغة الفعلي (Static KV-Cached System Prompt)</div>
+                  <pre id="agent-live-sys-prompt" class="ai-logs" dir="ltr" style="max-height:220px;white-space:pre-wrap;"></pre>
+                  <div class="pane-title top-gap">برومبت اكتشاف الشخصيات ودمج الـ Aliases بالـ AI</div>
+                  <pre id="agent-discovery-prompt" class="ai-logs" dir="ltr" style="max-height:180px;white-space:pre-wrap;"></pre>
+                </div>
+              </details>
+            </div>
+
+            <!-- MODE B: AUTO BATCH TRANSLATOR -->
+            <div class="tmode-panel" id="tmode-auto">
+              <div class="card">
+                <div class="active-prov-bar">
+                  <label class="field">
+                    <span>المورّد المستخدم</span>
+                    <select id="sel-active-provider" class="input"></select>
+                  </label>
+                  <label class="field">
+                    <span>النموذج</span>
+                    <input type="text" id="ai-active-model" class="input ltr-input" dir="ltr" placeholder="اختر المورّد أو حدد النموذج">
+                  </label>
+                  <button class="btn btn-secondary" data-jump="settings">إعدادات المورّدين</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-title">تشغيل الترجمة الذكية بالدفعات</div>
+                <div class="batch-controls">
+                  <label class="field">
+                    <span>حجم الدفعة</span>
+                    <input type="number" id="ai-batch-size" class="input num-input" value="30" min="5" max="120">
+                  </label>
+                  <label class="field" title="1–2 للمحلي، 4–8 للسحابي">
+                    <span>عدد العمال بالتوازي</span>
+                    <input type="number" id="ai-workers" class="input num-input" value="3" min="1" max="16">
+                  </label>
+                  <label class="field">
+                    <span>حد أقصى للتجربة (0 = الكل)</span>
+                    <input type="number" id="ai-max-entries" class="input num-input" value="0" min="0" max="50000">
+                  </label>
+                  <label class="field">
+                    <span>الأسلوب واللهجة</span>
+                    <select id="ai-style-preset" class="input"></select>
+                  </label>
+                  <label class="inline-check pad-top">
+                    <input type="checkbox" id="ai-deduplicate" checked>
+                    <span>إزالة الجمل المكررة</span>
+                  </label>
+                  <label class="inline-check pad-top">
+                    <input type="checkbox" id="ai-skip-nontrans" checked>
+                    <span>تخطي الأرقام والرموز تلقائياً</span>
+                  </label>
+                  <label class="inline-check pad-top">
+                    <input type="checkbox" id="ai-no-think">
+                    <span>تعطيل التفكير (أسرع لـ Qwen3)</span>
+                  </label>
+                </div>
+                <label class="field full top-gap">
+                  <span>قاموس المصطلحات الثابتة (اختياري — مثال: <span dir="ltr">Cody=كودي</span>)</span>
+                  <textarea id="ai-glossary" class="input textarea" rows="2" placeholder="Cody=كودي&#10;May=ماي"></textarea>
+                </label>
+
+                <div class="patch-actions top-gap">
+                  <button class="btn btn-primary" id="btn-ai-start">بدء الترجمة بالدفعات</button>
+                  <button class="btn btn-secondary hidden" id="btn-ai-pause">إيقاف مؤقت</button>
+                  <button class="btn btn-danger hidden" id="btn-ai-stop">إيقاف</button>
+                </div>
+
+                <div id="ai-status-box" class="ai-status-box hidden">
+                  <div class="progress-header">
+                    <span id="ai-status-label" class="small">جاهز</span>
+                    <span id="ai-status-pct" class="small">0%</span>
+                  </div>
+                  <div class="progress-bar">
+                    <div class="progress-bar-fill" id="ai-progress-fill" style="width:0%"></div>
+                  </div>
+                  <pre id="ai-logs-box" class="ai-logs"></pre>
+                </div>
+              </div>
+            </div>
+
+            <div id="qa-issues" class="card qa-issues hidden"></div>
+
+            <!-- Collapsible Inline Editor -->
+            <details class="card collapsible-card" id="inline-editor-details">
+              <summary class="card-title clickable">مراجعة أو تعديل النصوص داخل الاستوديو</summary>
+              <div class="editor-grid top-gap">
+                <div class="sheets-pane">
+                  <div class="pane-title">الأوراق النصية</div>
+                  <div id="sheets-list" class="sheets-list"></div>
+                </div>
+                <div class="entries-pane">
+                  <div class="entries-toolbar">
+                    <input type="text" id="entry-search" class="input" placeholder="بحث في المفاتيح أو النصوص...">
+                    <select id="entry-filter-mode" class="input">
+                      <option value="selected">الفئات المحددة للترجمة</option>
+                      <option value="translated">المترجمة فقط</option>
+                      <option value="untranslated">غير المترجمة (الفئات المحددة)</option>
+                      <option value="all">الملف بالكامل</option>
+                    </select>
+                  </div>
+                  <div id="entries-container" class="entries-container"></div>
+                  <div class="pager hidden" id="entries-pager">
+                    <button class="btn btn-secondary btn-sm" id="btn-prev-page">السابق</button>
+                    <span id="pager-info" class="muted small"></span>
+                    <button class="btn btn-secondary btn-sm" id="btn-next-page">التالي</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <div class="step-nav-footer">
+              <button class="btn btn-secondary" data-step-go="1">السابق</button>
+              <button class="btn btn-primary btn-lg" data-step-go="3">المتابعة للخط والمعاينة</button>
+            </div>
+          </div>
+
+          <!-- STEP 3: FONT & PREVIEW -->
+          <div class="wizard-step" id="step-3">
+            <div class="card">
+              <div class="card-head-row">
+                <div>
+                  <div class="card-title no-margin">الخط العربي والمعاينة</div>
+                  <div class="muted small" id="opt-font-note">اختر الخط الذي سيُستخدم مع التعريب وعاينه قبل الحقن.</div>
+                </div>
+                <div>
+                  <input type="file" id="font-upload-input" accept=".ttf,.otf" hidden>
+                  <button class="btn btn-secondary btn-sm" id="btn-upload-font">رفع خط TTF / OTF</button>
+                </div>
+              </div>
+
+              <div class="font-toggle-banner">
+                <label class="inline-check">
+                  <input type="checkbox" id="opt-patch-font">
+                  <strong>تضمين حقن الخط العربي مع التعريب</strong>
+                </label>
+                <span class="pill tier-very_easy" id="font-license-pill">SIL OFL 1.1</span>
+              </div>
+
+              <div id="fonts-grid" class="fonts-grid top-gap"></div>
+
+              <div class="preview-controls top-gap">
+                <label class="field">
+                  <span>نمط المعاينة</span>
+                  <select id="sel-preview-mode" class="input">
+                    <option value="ttf">معاينة سريعة (TTF)</option>
+                    <option value="sdf">توليد Unity SDF Atlas</option>
+                  </select>
+                </label>
+                <label class="field" id="wrap-render-size">
+                  <span>حجم التصيير</span>
+                  <input type="number" id="input-render-size" class="input num-input" value="90" min="48" max="104">
+                </label>
+                <label class="field" id="wrap-bold-dilate">
+                  <span>السُمك</span>
+                  <input type="number" id="input-bold-dilate" class="input num-input" value="1.4" step="0.2" min="0" max="4">
+                </label>
+                <button class="btn btn-secondary" id="btn-preview-font">تحديث المعاينة</button>
+                <span class="muted small" id="font-preview-meta"></span>
+              </div>
+
+              <div class="preview-images-grid top-gap">
+                <div class="preview-box">
+                  <div class="pane-title">محاكاة العرض داخل اللعبة</div>
+                  <img id="img-font-preview" class="preview-img hidden" alt="معاينة الخط">
+                  <div id="font-preview-placeholder" class="muted small empty-pad">جاري تجهيز المعاينة...</div>
+                </div>
+                <div class="preview-box hidden" id="atlas-preview-box">
+                  <div class="pane-title">أطلس SDF (1024×1024)</div>
+                  <img id="img-atlas-preview" class="preview-img atlas-img" alt="أطلس SDF">
+                </div>
+              </div>
+            </div>
+
+            <div class="step-nav-footer">
+              <button class="btn btn-secondary" data-step-go="2">السابق</button>
+              <button class="btn btn-primary btn-lg" data-step-go="4">المتابعة للتطبيق النهائي</button>
+            </div>
+          </div>
+
+          <!-- STEP 4: APPLY & BACKUP -->
+          <div class="wizard-step" id="step-4">
+            <div class="card">
+              <div class="card-head-row">
+                <div class="card-title no-margin">ملخص قبل التطبيق</div>
+                <span class="pill" id="ws-backup-badge">لم تُنشأ نسخة احتياطية بعد</span>
+              </div>
+
+              <div class="summary-grid" id="apply-summary-grid">
+                <div class="summary-item">
+                  <span class="muted small">اللغة المستهدفة</span>
+                  <strong id="sum-target-lang">—</strong>
+                </div>
+                <div class="summary-item">
+                  <span class="muted small">نسبة الترجمة</span>
+                  <strong id="sum-progress">—</strong>
+                </div>
+                <div class="summary-item">
+                  <span class="muted small">الخط العربي</span>
+                  <strong id="sum-font">—</strong>
+                </div>
+                <div class="summary-item">
+                  <span class="muted small">طريقة الحقن</span>
+                  <strong id="sum-method" dir="ltr">—</strong>
+                </div>
+              </div>
+
+              <details class="advanced-box">
+                <summary class="clickable">إعدادات متقدمة (التشكيل والـ RTL والاختبار السريع)</summary>
+                <div class="patch-options top-gap">
+                  <label class="inline-check">
+                    <input type="checkbox" id="opt-shaping">
+                    <span>تشكيل عربي وعكس بصري (للمحركات بدون RTL)</span>
+                  </label>
+                  <label class="inline-check">
+                    <input type="checkbox" id="opt-align-right">
+                    <span>محاذاة لليمين</span>
+                  </label>
+                  <label class="inline-check">
+                    <input type="checkbox" id="opt-smoke-test">
+                    <span>اختبار سريع لأول ورقة مترجمة فقط</span>
+                  </label>
+                  <label class="inline-num">
+                    <span>أقصى طول سطر:</span>
+                    <input type="number" id="opt-max-chars" class="input num-input" value="38" min="15" max="120">
+                  </label>
+                </div>
+
+                <div class="rtl-mini-lab top-gap">
+                  <div class="pane-title">تجربة سريعة لشكل السطر بعد المعالجة</div>
+                  <div class="manual-row">
+                    <input type="text" id="rtl-input" class="input" value="أهلاً بك يا بطل في {0}!">
+                    <button class="btn btn-secondary btn-sm" id="btn-rtl-preview">اختبار</button>
+                  </div>
+                  <pre id="rtl-output" class="code-box top-gap" dir="ltr"></pre>
+                </div>
+              </details>
+
+              <div class="patch-actions top-gap">
+                <button class="btn btn-primary btn-lg" id="btn-patch">تطبيق التعريب الآن</button>
+                <button class="btn btn-danger" id="btn-restore">استعادة النسخة الأصلية</button>
+              </div>
+              <div id="patch-result" class="result-banner hidden"></div>
+            </div>
+
+            <div class="step-nav-footer">
+              <button class="btn btn-secondary" data-step-go="3">السابق</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ENGINES -->
+      <section class="tab-panel" id="tab-engines">
+        <header class="page-header">
+          <div>
+            <h1>دليل المحركات المدعومة</h1>
+            <p class="muted">مرتبة من الأسهل إلى الأصعب في التعريب ودعم اللغة العربية.</p>
+          </div>
+        </header>
+        <div id="engines-grid" class="engines-grid"></div>
+      </section>
+
+      <!-- TAB 4: SETTINGS -->
+      <section class="tab-panel" id="tab-settings">
+        <header class="page-header">
+          <div>
+            <h1>إعدادات الاستوديو ومورّدي النماذج</h1>
+            <p class="muted">أضف نماذجك المحلية (LM Studio / Ollama) أو السحابية (OpenRouter / Gemini / GPT / Grok) واضبط الإعدادات الافتراضية.</p>
+          </div>
+        </header>
+
+        <!-- Saved Providers -->
+        <div class="card">
+          <div class="card-head-row">
+            <div class="card-title no-margin">مورّدو النماذج المحفوظون</div>
+            <button class="btn btn-primary btn-sm" id="btn-new-provider">إضافة مورّد جديد</button>
+          </div>
+          <div id="saved-providers-grid" class="providers-grid"></div>
+        </div>
+
+        <!-- Add / Edit Provider Form -->
+        <div class="card">
+          <div class="card-title" id="prov-form-title">إضافة أو تعديل مورّد</div>
+          <div class="pane-title">اختر قالباً جاهزاً:</div>
+          <div id="provider-templates-row" class="chips-row"></div>
+          <div id="provider-template-note" class="muted small top-gap"></div>
+
+          <div class="provider-form top-gap">
+            <label class="field">
+              <span>اسم المورّد</span>
+              <input type="text" id="prov-name" class="input" placeholder="LM Studio (محلي)">
+            </label>
+            <label class="field">
+              <span>رابط الخادم (Base URL)</span>
+              <input type="text" id="prov-base-url" class="input ltr-input" dir="ltr" placeholder="http://localhost:1234/v1">
+            </label>
+            <label class="field" id="wrap-prov-key">
+              <span>مفتاح API</span>
+              <input type="password" id="prov-api-key" class="input ltr-input" dir="ltr" placeholder="اتركه فارغاً للاحتفاظ بالمفتاح المحفوظ">
+            </label>
+          </div>
+
+          <div class="model-picker-box top-gap">
+            <div class="model-picker-head">
+              <span class="pane-title no-margin">اكتشاف واختيار النموذج</span>
+              <button class="btn btn-secondary btn-sm" id="btn-discover-models">اكتشاف النماذج المتاحة</button>
+              <span class="muted small" id="discover-models-status"></span>
+            </div>
+            <div id="recommended-models-row" class="chips-row top-gap"></div>
+            <div class="provider-form top-gap">
+              <label class="field">
+                <span>بحث في النماذج المكتشفة</span>
+                <input type="text" id="input-model-search" class="input ltr-input" dir="ltr" placeholder="مثال: gemini أو qwen أو deepseek">
+              </label>
+              <label class="field">
+                <span>النموذج الافتراضي لهذا المورّد</span>
+                <input type="text" id="prov-model" class="input ltr-input" dir="ltr" list="discovered-models-datalist" placeholder="اكتب اسم النموذج أو اختر من القائمة">
+                <datalist id="discovered-models-datalist"></datalist>
+              </label>
+            </div>
+            <select id="sel-discovered-models" class="input full-width top-gap hidden" size="6" dir="ltr"></select>
+          </div>
+
+          <div class="patch-actions top-gap">
+            <button class="btn btn-primary" id="btn-save-provider">حفظ المورّد</button>
+            <button class="btn btn-danger hidden" id="btn-delete-provider">حذف المورّد</button>
+          </div>
+        </div>
+
+        <!-- Studio Defaults -->
+        <div class="card">
+          <div class="card-title">الإعدادات الافتراضية للاستوديو</div>
+          <div class="provider-form">
+            <label class="field">
+              <span>حجم الدفعة الافتراضي (الترجمة الآلية)</span>
+              <input type="number" id="set-batch-size" class="input num-input" value="40" min="5" max="120">
+            </label>
+            <label class="field" title="1–2 للمحلي، 4–8 للسحابي">
+              <span>عدد العمال بالتوازي الافتراضي</span>
+              <input type="number" id="set-workers" class="input num-input" value="3" min="1" max="16">
+            </label>
+            <label class="field">
+              <span>عدد الأسطر في التصدير المقسّم (ZIP)</span>
+              <input type="number" id="set-chunk-size" class="input num-input" value="100" min="10" max="500">
+            </label>
+            <label class="field">
+              <span>الأسلوب واللهجة الافتراضية</span>
+              <select id="set-style-preset" class="input"></select>
+            </label>
+            <label class="field">
+              <span>الخط العربي الافتراضي</span>
+              <select id="set-font-id" class="input"></select>
+            </label>
+          </div>
+          <div class="patch-options top-gap">
+            <label class="inline-check">
+              <input type="checkbox" id="set-skip-nontrans" checked>
+              <span>تخطي الأرقام والرموز غير القابلة للترجمة تلقائياً</span>
+            </label>
+            <label class="inline-check">
+              <input type="checkbox" id="set-no-think">
+              <span>تعطيل التفكير تلقائياً (أسرع لنماذج Qwen3 المحلية)</span>
+            </label>
+          </div>
+          <label class="field full top-gap">
+            <span>قاموس مصطلحات عام افتراضي (اختياري)</span>
+            <textarea id="set-glossary" class="input textarea" rows="3" placeholder="Cody=كودي&#10;May=ماي"></textarea>
+          </label>
+          <div class="patch-actions top-gap">
+            <button class="btn btn-primary" id="btn-save-settings">حفظ الإعدادات</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
