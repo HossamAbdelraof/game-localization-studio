@@ -10,7 +10,8 @@ crates/
   lab-core/         Translation entries, character/accent profiles, validation
   model-provider/   OpenAI-compatible HTTP client for LM Studio and hosted endpoints;
                     Windows-native credential storage for provider secrets
-  game-adapters/    Installed-game discovery; Unreal pak/locres and loose text formats
+  game-adapters/    Installed-game discovery; Unreal, Unity, Godot, Ren'Py, RPG Maker and loose text formats
+  agent/            Translation agent: wiki lookup, characters, translate, check, repair
   app-ui/           Fonts and theme shared by both apps
   pack-format/      Versioned translation pack and manifest contracts
   installer-app/    Separate native Language Installer UI
@@ -46,9 +47,10 @@ The Installer is a separate app. It must identify pristine originals, record the
 
 ## Current implementation status
 
-- Covered by automated tests with made-up files: Unreal and loose-text extraction and building, pack round trip, install, update, rollback, restore, and the translation loop.
+- Covered by automated tests with made-up files: engine extraction and building, pack round trip, install, update, rollback, restore, and the translation loop.
 - Not verified yet: the catalog against a real PostgreSQL database, the Vercel deployment, and installs on real games.
-- Not ported from Python: Ren'Py, RPG Maker, Godot, and native Unity extraction. The Lab can still pack finished translated files for them.
+- The translation agent (`crates/agent`) studies the game (wiki and text), translates scene by scene, checks and repairs lines and asks the user when unsure.
+- Not supported: IoStore containers, LZMA bundles, `.rpa`/`.rpyc` scripts and compiled Godot `.translation` files.
 
 ## Release gate
 
