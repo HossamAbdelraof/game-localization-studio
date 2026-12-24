@@ -7,6 +7,58 @@ pub const EXTENSIONS: [&str; 6] = ["json", "csv", "xml", "po", "ini", "lang"];
 /// Receives `(key, text)` and returns the replacement, if any.
 type Visit<'a> = dyn FnMut(&str, &str) -> Option<String> + 'a;
 
+/// Guess the format of text that has no file name to tell it.
+pub fn sniff(text: &str) -> Option<&'static str> {
+    let text = text.trim_start_matches('\u{feff}').trim_start();
+    if text.starts_with(['{', '[']) {
+        return serde_json::from_str::<serde::de::IgnoredAny>(text).is_ok().then_some("json");
+    }
+    if text.starts_with('<') {
+        return Some("xml");
+    }
+    if text.starts_with("msgid ") || text.contains("\nmsgid ") {
+        return Some("po");
+    }
+    if is_table(text) {
+        return Some("csv");
+    }
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with(['#', ';', '/', '['])).take(20).peekable();
+    lines.peek()?;
+    lines.all(|l| l.split_once('=').is_some_and(|(k, _)| !k.trim().is_empty() && k.len() < 200)).then_some("ini")
+}
+
+fn delimiter(body: &str) -> u8 {
+    let header = body.lines().next().unwrap_or_default();
+    *[b'\t', b';', b','].iter().find(|d| header.contains(**d as char)).unwrap_or(&b',')
+}
+
+fn header(body: &str) -> Vec<String> {
+    let body = body.trim_start_matches('\u{feff}');
+    let mut reader = csv::ReaderBuilder::new().has_headers(false).flexible(true).delimiter(delimiter(body)).from_reader(body.as_bytes());
+    let mut record = csv::StringRecord::new();
+    let _ = reader.read_record(&mut record);
+    record.iter().map(|cell| cell.trim().to_owned()).collect()
+}
+
+fn is_table(body: &str) -> bool {
+    let header = header(body);
+    header.len() >= 2 && matches!(header[0].to_lowercase().as_str(), "key" | "keys" | "id" | "string_id" | "stringid" | "")
+}
+
+/// Languages of a table with one column for each, such as `key,en,fr`.
+pub fn table_languages(body: &str) -> Vec<String> {
+    let is_code = |cell: &String| crate::is_language_code(cell.split([' ', '(', '[']).next().unwrap_or_default());
+    if is_table(body) { header(body).into_iter().skip(1).filter(is_code).collect() } else { Vec::new() }
+}
+
+/// Reads one language column and writes another, which is added when missing.
+pub fn table(raw: &[u8], source: &str, target: &str, visit: &mut Visit) -> Result<Vec<u8>, String> {
+    let text = std::str::from_utf8(raw).map_err(|_| "file is not UTF-8 text")?;
+    let body = text.trim_start_matches('\u{feff}');
+    let out = csv(body, Some((source, target)), visit)?;
+    Ok(format!("{}{out}", &text[..text.len() - body.len()]).into_bytes())
+}
+
 pub fn transform(ext: &str, raw: &[u8], visit: &mut Visit) -> Result<Vec<u8>, String> {
     const BOM: &str = "\u{feff}";
     let text = std::str::from_utf8(raw).map_err(|_| "file is not UTF-8 text")?;
@@ -16,7 +68,7 @@ pub fn transform(ext: &str, raw: &[u8], visit: &mut Visit) -> Result<Vec<u8>, St
     };
     let out = match ext {
         "json" => json(body, visit)?,
-        "csv" => csv(body, visit)?,
+        "csv" => csv(body, None, visit)?,
         "xml" => xml(body, visit)?,
         "po" => po(body, visit),
         "ini" | "lang" => key_value(body, ext == "ini", visit),
@@ -52,11 +104,13 @@ fn json(body: &str, visit: &mut Visit) -> Result<String, String> {
     serde_json::to_string_pretty(&value).map_err(|e| e.to_string())
 }
 
-/// First column is the key, second column is the text, first row is the header.
-fn csv(body: &str, visit: &mut Visit) -> Result<String, String> {
+/// The first column is the key and the first row the header. Without language
+/// columns the text is in the second column.
+fn csv(body: &str, columns: Option<(&str, &str)>, visit: &mut Visit) -> Result<String, String> {
     let mut reader = csv::ReaderBuilder::new()
         .has_headers(false)
         .flexible(true)
+        .delimiter(delimiter(body))
         .from_reader(body.as_bytes());
     let terminator = if body.contains("\r\n") {
         csv::Terminator::CRLF
@@ -65,14 +119,31 @@ fn csv(body: &str, visit: &mut Visit) -> Result<String, String> {
     };
     let mut writer = csv::WriterBuilder::new()
         .flexible(true)
+        .delimiter(delimiter(body))
         .terminator(terminator)
         .from_writer(Vec::new());
+    let (mut from, mut to, mut added) = (1, 1, false);
     for (row, record) in reader.records().enumerate() {
         let mut cells: Vec<String> =
             record.map_err(|e| e.to_string())?.iter().map(str::to_owned).collect();
-        if row > 0 && cells.len() >= 2 && !cells[0].trim().is_empty() {
-            if let Some(new) = visit(cells[0].trim(), &cells[1]) {
-                cells[1] = new;
+        if row == 0 {
+            if let Some((source, target)) = columns {
+                let find = |code: &str| cells.iter().position(|c| c.trim().eq_ignore_ascii_case(code));
+                from = find(source).ok_or("the source language column is missing")?;
+                to = find(target).unwrap_or(cells.len());
+                added = to == cells.len();
+                if added {
+                    cells.push(target.to_owned());
+                }
+            }
+        } else if cells.len() > from && !cells[0].trim().is_empty() {
+            let new = visit(cells[0].trim(), &cells[from]);
+            // A new column shows the source text until a line is translated.
+            if let Some(text) = new.or_else(|| added.then(|| cells[from].clone())) {
+                if cells.len() <= to {
+                    cells.resize(to + 1, String::new());
+                }
+                cells[to] = text;
             }
         }
         writer.write_record(&cells).map_err(|e| e.to_string())?;
@@ -264,5 +335,28 @@ mod tests {
             "po", "msgid \"\"\nmsgstr \"H: 1\\n\"\n\nmsgctxt \"c\"\nmsgid \"Hi\"\nmsgstr \"\"\n", "c\u{4}Hi", "Hi",
             "msgid \"\"\nmsgstr \"H: 1\\n\"\n\nmsgctxt \"c\"\nmsgid \"Hi\"\nmsgstr \"أهلاً & <b>\"\n",
         );
+    }
+
+    #[test]
+    fn tables_hold_one_column_for_each_language() {
+        let source = "keys,en,fr\nk1,Hi,Salut\nk2,Bye,Adieu\n";
+        assert_eq!(table_languages(source), ["en", "fr"]);
+        assert!(table_languages("key,width\na,1\n").is_empty());
+        let edit = |target| {
+            let out = table(source.as_bytes(), "en", target, &mut |k, t| (k == "k1" && t == "Hi").then(|| "أهلاً".into()));
+            String::from_utf8(out.unwrap()).unwrap()
+        };
+        assert_eq!(edit("fr"), "keys,en,fr\nk1,Hi,أهلاً\nk2,Bye,Adieu\n");
+        assert_eq!(edit("ar"), "keys,en,fr,ar\nk1,Hi,Salut,أهلاً\nk2,Bye,Adieu,Bye\n");
+    }
+
+    #[test]
+    fn formats_are_recognized_from_the_text() {
+        for (text, expected) in [
+            ("{\"a\":1}", Some("json")), ("\u{feff}<r/>", Some("xml")), ("key\ten\na\tHi", Some("csv")),
+            ("a=1\nb = two", Some("ini")), ("msgid \"a\"\nmsgstr \"\"", Some("po")), ("{name} said hi", None), ("plain text", None),
+        ] {
+            assert_eq!(sniff(text), expected, "{text}");
+        }
     }
 }
