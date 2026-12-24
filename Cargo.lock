@@ -1686,6 +1686,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "game-translation-agent"
+version = "0.1.0"
+dependencies = [
+ "game-translation-lab-core",
+ "game-translation-model-provider",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "game-translation-app-ui"
 version = "0.1.0"
 dependencies = [

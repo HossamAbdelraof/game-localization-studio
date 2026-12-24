@@ -1,0 +1,13 @@
+[package]
+name = "game-translation-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+game-translation-lab-core = { path = "../lab-core" }
+game-translation-model-provider = { path = "../model-provider" }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde.workspace = true
+serde_json.workspace = true

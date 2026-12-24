@@ -45,8 +45,19 @@ impl OpenAiProvider {
     }
 
     pub fn chat(&self, model: &str, prompt: &str) -> Result<String, String> {
+        self.complete(json!({"model":model,"max_tokens":8192,"messages":[{"role":"user","content":prompt}]}))
+    }
+
+    /// One answer to `user` under fixed `system` rules.
+    pub fn ask(&self, model: &str, system: &str, user: &str, temperature: f32) -> Result<String, String> {
+        self.complete(json!({"model":model,"max_tokens":8192,"temperature":temperature,"messages":[
+            {"role":"system","content":system},{"role":"user","content":user}
+        ]}))
+    }
+
+    fn complete(&self, body: serde_json::Value) -> Result<String, String> {
         let mut request = self.client()?.post(format!("{}/chat/completions", self.base_url.trim_end_matches('/')))
-            .json(&json!({"model":model,"max_tokens":8192,"messages":[{"role":"user","content":prompt}]}));
+            .json(&body);
         if let Some(key) = &self.api_key {
             request = request.bearer_auth(key);
         }

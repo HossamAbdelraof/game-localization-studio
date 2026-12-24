@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/lab-core", "crates/pack-format", "crates/game-adapters", "crates/app-ui", "crates/installer-core", "crates/lab-app", "crates/installer-app", "crates/model-provider", "crates/catalog-core", "crates/catalog-api"]
+members = ["crates/lab-core", "crates/pack-format", "crates/game-adapters", "crates/app-ui", "crates/installer-core", "crates/lab-app", "crates/installer-app", "crates/model-provider", "crates/agent", "crates/catalog-core", "crates/catalog-api"]
 
 [workspace.package]
 edition = "2024"
