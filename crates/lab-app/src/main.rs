@@ -4,7 +4,7 @@ mod harness;
 mod project;
 
 use eframe::egui;
-use game_translation_adapters::{Engine, GameScan, InstalledGame, game_title, installed_games, outputs_from_files, scan};
+use game_translation_adapters::{GameScan, InstalledGame, game_title, installed_games, outputs_from_files, scan};
 use game_translation_app_ui::{MUTED, OK, WARN};
 use game_translation_catalog_core::{CatalogClient, PackSummary};
 use game_translation_lab_core::{
@@ -492,15 +492,10 @@ impl LabApp {
         }
         match result {
             Ok(scan) => {
-                if new_project && scan.engine == Engine::Unreal {
-                    // Unreal menus list only shipped cultures, so replace one of them.
-                    let slot = ["ru-ru", "ru", "pl", "it", "fr", "es", "de"]
-                        .iter()
-                        .find_map(|code| scan.languages.iter().find(|l| l.code.eq_ignore_ascii_case(code)));
-                    if let Some(slot) = slot {
-                        self.settings.target_lang = slot.code.clone();
-                    }
-                    self.settings.replace_font = true;
+                if new_project {
+                    self.settings.target_lang = scan.target.clone();
+                    self.settings.shape = scan.shape;
+                    self.settings.replace_font = scan.fonts;
                 }
                 if !scan.languages.iter().any(|l| l.code == self.settings.source_lang) {
                     self.settings.source_lang = scan.languages[0].code.clone();
@@ -1116,7 +1111,7 @@ impl LabApp {
                 ui.end_row();
             }
         });
-        if let Some(engine) = self.scan.as_ref().map(|s| s.engine) {
+        if let Some(fonts) = self.scan.as_ref().map(|s| s.fonts) {
             ui.horizontal(|ui| {
                 let label = self.t(
                     "The game does not support Arabic: join and reverse letters, line width",
@@ -1125,7 +1120,7 @@ impl LabApp {
                 ui.checkbox(&mut self.settings.shape, label);
                 ui.add_enabled(self.settings.shape, egui::DragValue::new(&mut self.settings.shape_width).range(10..=200));
             });
-            if engine == Engine::Unreal {
+            if fonts {
                 let label = self.t("Replace the game's fonts with an Arabic font (Amiri)", "استبدال خطوط اللعبة بخط عربي (أميري)");
                 ui.checkbox(&mut self.settings.replace_font, label);
             }

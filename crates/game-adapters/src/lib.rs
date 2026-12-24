@@ -23,7 +23,24 @@ const MAX_TEXT_FILES: usize = 5_000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Engine {
     Unreal,
+    Unity,
+    Godot,
+    RenPy,
+    RpgMaker,
     LooseText,
+}
+
+impl Engine {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Unreal => "Unreal Engine",
+            Self::Unity => "Unity",
+            Self::Godot => "Godot",
+            Self::RenPy => "Ren'Py",
+            Self::RpgMaker => "RPG Maker",
+            Self::LooseText => "Text files",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,7 +54,26 @@ pub struct Language {
 pub struct GameScan {
     pub root: PathBuf,
     pub engine: Engine,
+    /// Engine version or the recognized game profile, for display.
+    pub detail: String,
     pub languages: Vec<Language>,
+    /// Recommended value for `BuildOptions::target_lang`.
+    pub target: String,
+    /// Whether the game accepts a language it does not ship; otherwise the
+    /// translation has to replace one of `languages`.
+    pub new_language: bool,
+    /// Whether letters must be joined and reordered for this game.
+    pub shape: bool,
+    /// Whether `BuildOptions::font` has an effect.
+    pub fonts: bool,
+}
+
+/// Unlikely to be the player's own language, so safe to replace.
+fn spare_slot(languages: &[Language]) -> Option<String> {
+    ["ru-ru", "ru", "pl", "it", "fr", "es", "de"]
+        .iter()
+        .find_map(|code| languages.iter().find(|l| l.code.eq_ignore_ascii_case(code)))
+        .map(|l| l.code.clone())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -109,11 +145,17 @@ pub fn scan(path: &Path) -> Result<GameScan, String> {
     let files = walk(&root, 6, &["saved", "logs", "backup", "~mods"]);
     let (languages, pak_note) = scan_unreal(&files);
     if !languages.is_empty() {
-        return Ok(GameScan { root, engine: Engine::Unreal, languages });
+        // Unreal menus list only shipped cultures, so replace one of them.
+        let target = spare_slot(&languages).unwrap_or_else(|| "ar".into());
+        return Ok(GameScan {
+            root, engine: Engine::Unreal, detail: String::new(), languages, target, new_language: true, shape: false, fonts: true,
+        });
     }
     let languages = scan_loose(&root);
     if !languages.is_empty() {
-        return Ok(GameScan { root, engine: Engine::LooseText, languages });
+        return Ok(GameScan {
+            root, engine: Engine::LooseText, detail: String::new(), languages, target: "ar".into(), new_language: true, shape: false, fonts: false,
+        });
     }
     if let Some(note) = pak_note {
         return Err(format!("Unreal game, but its text could not be read: {note}"));
