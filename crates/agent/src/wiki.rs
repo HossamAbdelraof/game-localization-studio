@@ -22,7 +22,7 @@ static OTHERS: LazyLock<Regex> = LazyLock::new(|| {
 static GENDER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\|\s*(?:gender|sex|pronouns?)\s*=\s*([^\n|{}<]+)").unwrap());
 static ROLE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)\|\s*(?:role|type|occupation|affiliation)\s*=\s*([^\n|{}<]+)").unwrap());
+    LazyLock::new(|| Regex::new(r"(?i)\|\s*(?:role|type|occupation)\s*=\s*([^\n|{}<]+)").unwrap());
 
 pub(crate) struct Found {
     pub wiki: Wiki,
@@ -104,14 +104,36 @@ fn overlap(titles: &[String], corpus: &BTreeSet<String>) -> usize {
         .count()
 }
 
+fn site_name(api: &str, fetch: &Fetch) -> Option<String> {
+    let info = fetch(api, &[("action", "query"), ("meta", "siteinfo"), ("siprop", "general"), ("format", "json")])?;
+    Some(info["query"]["general"]["sitename"].as_str()?.to_owned())
+}
+
+/// Guess the game's Fandom address and accept it only if its pages fit the text.
 pub(crate) fn fandom(game: &str, corpus: &BTreeSet<String>, fetch: &Fetch) -> Option<Found> {
     let (host, title) = addresses(game).into_iter().find_map(|slug| {
         let host = format!("https://{slug}.fandom.com");
-        let info = fetch(&format!("{host}/api.php"), &[("action", "query"), ("meta", "siteinfo"), ("siprop", "general"), ("format", "json")])?;
-        let title = info["query"]["general"]["sitename"].as_str()?.to_owned();
+        let title = site_name(&format!("{host}/api.php"), fetch)?;
         same_game(game, &title).then_some((host, title))
     })?;
-    let api = format!("{host}/api.php");
+    read(game, corpus, fetch, format!("{host}/api.php"), host, title, false)
+}
+
+/// A wiki the user pointed to: any MediaWiki site, such as Fandom or wiki.gg.
+pub(crate) fn at(address: &str, game: &str, corpus: &BTreeSet<String>, fetch: &Fetch) -> Option<Found> {
+    let rest = address.trim().trim_start_matches("https://").trim_start_matches("http://");
+    let host = rest.split(['/', '?', '#']).next().filter(|h| h.contains('.'))?;
+    let host = format!("https://{host}");
+    let (api, title) = ["api.php", "w/api.php"].iter().find_map(|path| {
+        let api = format!("{host}/{path}");
+        site_name(&api, fetch).map(|title| (api, title))
+    })?;
+    read(game, corpus, fetch, api, host, title, true)
+}
+
+fn read(
+    game: &str, corpus: &BTreeSet<String>, fetch: &Fetch, api: String, host: String, title: String, trusted: bool,
+) -> Option<Found> {
     let query = |extra: &[(&str, &str)]| {
         let mut all = vec![("action", "query"), ("format", "json")];
         all.extend(extra);
@@ -151,7 +173,7 @@ pub(crate) fn fandom(game: &str, corpus: &BTreeSet<String>, fetch: &Fetch) -> Op
     let places = members(pick(&|c| OTHERS.is_match(c) && !CHARACTERS.is_match(c), 5, ["Locations", "Chapters"]));
 
     // Two shared names at least, or this is the wiki of another game.
-    if people.len() >= 3 && overlap(&people, corpus) + overlap(&places, corpus) < 2 {
+    if !trusted && people.len() >= 3 && overlap(&people, corpus) + overlap(&places, corpus) < 2 {
         return None;
     }
     let present: Vec<String> =
@@ -186,7 +208,7 @@ pub(crate) fn fandom(game: &str, corpus: &BTreeSet<String>, fetch: &Fetch) -> Op
     }
     characters.sort_by(|a, b| a.name.cmp(&b.name));
     let places = places.into_iter().take(150).map(|name| Place { name, kind: "place or event".into(), source: "fandom".into() }).collect();
-    Some(Found { wiki: Wiki { provider: "Fandom".into(), title, url: host, summary: String::new() }, characters, places })
+    Some(Found { wiki: Wiki { provider: if host.ends_with(".fandom.com") { "Fandom" } else { "Wiki" }.into(), title, url: host, summary: String::new() }, characters, places })
 }
 
 pub(crate) fn wikipedia(game: &str, fetch: &Fetch) -> Option<Wiki> {
@@ -243,6 +265,10 @@ mod tests {
         assert!(fandom("Moon Quest", &corpus("something else entirely"), &fake).is_none());
         assert!(fandom("Other", &corpus("Lena Tom harbor"), &fake).is_none());
         assert!(wikipedia("Moon Quest", &fake).is_none());
+        // The user's own link is used even when the game's name differs.
+        let given = at("moonquest.fandom.com/wiki/Lena", "Other", &corpus("x"), &fake).unwrap();
+        assert_eq!(given.wiki.url, "https://moonquest.fandom.com");
+        assert!(at("nonsense", "Other", &corpus("x"), &fake).is_none());
     }
 
     #[test]

@@ -57,6 +57,14 @@ pub struct Knowledge {
     /// Finds the speaker's name inside a line's key.
     pub speaker_pattern: String,
     pub wiki: Option<Wiki>,
+    /// A wiki link from the user, used instead of searching.
+    pub wiki_address: String,
+}
+impl Knowledge {
+    /// No wiki with characters was found, so the user should be asked for one.
+    pub fn needs_wiki(&self) -> bool {
+        self.wiki.as_ref().is_none_or(|w| w.provider == "Wikipedia")
+    }
 }
 
 /// Words that name parts of a game or of a recording, never a character.
@@ -312,7 +320,13 @@ pub(crate) fn discover_with(
     let mut knowledge = known.clone();
     let corpus: BTreeSet<String> = lines.iter().flat_map(|l| wiki::words(&format!("{} {}", l.key, l.source))).collect();
     if let Some(fetch) = fetch {
-        match wiki::fandom(game, &corpus, fetch) {
+        let address = knowledge.wiki_address.trim();
+        let found = if address.is_empty() {
+            wiki::fandom(game, &corpus, fetch)
+        } else {
+            wiki::at(address, game, &corpus, fetch)
+        };
+        match found {
             Some(found) => {
                 log(format!("{}: {} characters, {} places", found.wiki.title, found.characters.len(), found.places.len()));
                 found.places.into_iter().for_each(|p| knowledge.exclude(p));
@@ -320,6 +334,9 @@ pub(crate) fn discover_with(
                 knowledge.wiki = Some(found.wiki);
             }
             None => {
+                if !knowledge.wiki_address.trim().is_empty() {
+                    log("the wiki link could not be read".into());
+                }
                 knowledge.wiki = wiki::wikipedia(game, fetch).or(knowledge.wiki);
                 log(knowledge.wiki.as_ref().map_or("no wiki was found for this game".into(), |w| format!("{}: {}", w.provider, w.title)));
             }
