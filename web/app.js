@@ -74,12 +74,16 @@
   }
 
   function switchTab(tabName) {
+    const viewLabels = { games: "المشاريع", wizard: "ورشة الترجمة", engines: "المحركات", settings: "الإعدادات" };
     document.querySelectorAll(".nav-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tabName);
+      b.setAttribute("aria-current", b.dataset.tab === tabName ? "page" : "false");
     });
     document.querySelectorAll(".tab-panel").forEach((p) => {
       p.classList.toggle("active", p.id === `tab-${tabName}`);
     });
+    const view = $("topbar-current-view");
+    if (view) view.textContent = viewLabels[tabName] || "مساحة العمل";
   }
 
   function goToStep(stepNum) {
@@ -1238,7 +1242,10 @@
       $("agent-lc-badge").textContent = st.langchain_available ? "LangChain جاهز" : "LangChain غير مثبت";
     }
     if ($("agent-context-notes") && !$("agent-context-notes").value.trim() && st.context_notes) {
-      $("agent-context-notes").value = st.context_notes;
+      const marker = "\n\n[Character voice notes]\n";
+      const splitAt = st.context_notes.indexOf(marker);
+      $("agent-context-notes").value = splitAt >= 0 ? st.context_notes.slice(0, splitAt) : st.context_notes;
+      if ($("agent-voice-notes") && splitAt >= 0) $("agent-voice-notes").value = st.context_notes.slice(splitAt + marker.length);
     }
     renderAgentCharacters(st.characters || {});
     renderHarnessPipeline(st);
@@ -1459,7 +1466,10 @@
           workers: Number($("agent-workers")?.value || 4),
           max_entries: Number($("agent-max-entries").value || 0),
           style_preset: $("agent-style-preset")?.value || $("ai-style-preset").value,
-          context_notes: $("agent-context-notes").value,
+          context_notes: [
+            $("agent-context-notes").value.trim(),
+            $("agent-voice-notes")?.value.trim() ? `[Character voice notes]\n${$("agent-voice-notes").value.trim()}` : "",
+          ].filter(Boolean).join("\n\n"),
           glossary: $("ai-glossary").value,
           disable_thinking: $("ai-no-think").checked,
           categories: state.categories.length ? state.selectedCategories : null,

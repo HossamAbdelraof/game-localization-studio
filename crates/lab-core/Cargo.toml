@@ -1,0 +1,11 @@
+[package]
+name = "game-translation-lab-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+arabic_reshaper = "0.4.2"
+unicode-bidi = "0.3.18"
+serde.workspace = true
+serde_json.workspace = true

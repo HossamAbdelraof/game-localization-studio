@@ -1,0 +1,10 @@
+[package]
+name = "game-translation-model-provider"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reqwest = { version = "0.12", features = ["blocking", "json", "rustls-tls"] }
+serde_json.workspace = true
+keyring = { version = "4", default-features = false, features = ["v1", "windows-native-keyring-store"] }

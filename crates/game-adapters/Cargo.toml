@@ -1,0 +1,15 @@
+[package]
+name = "game-translation-adapters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+csv = "1"
+flate2 = "1"
+game-translation-lab-core = { path = "../lab-core" }
+game-translation-pack = { path = "../pack-format" }
+roxmltree = "0.21"
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+sha1 = "0.10"

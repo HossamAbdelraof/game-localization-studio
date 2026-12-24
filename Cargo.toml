@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["crates/lab-core", "crates/pack-format", "crates/game-adapters", "crates/app-ui", "crates/installer-core", "crates/lab-app", "crates/installer-app", "crates/model-provider", "crates/catalog-core", "crates/catalog-api"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+version = "0.1.0"
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }

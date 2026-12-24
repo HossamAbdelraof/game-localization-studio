@@ -1,0 +1,9 @@
+# Only the Rust sources the catalog needs may leave this computer.
+/*
+!/Cargo.toml
+!/Cargo.lock
+!/crates
+!/migrations
+!/accents
+!/fonts
+target

@@ -1,0 +1,16 @@
+[package]
+name = "game-language-installer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+eframe = "0.33"
+game-translation-adapters = { path = "../game-adapters" }
+game-translation-app-ui = { path = "../app-ui" }
+game-translation-catalog-core = { path = "../catalog-core" }
+game-translation-installer-core = { path = "../installer-core" }
+game-translation-lab-core = { path = "../lab-core" }
+game-translation-pack = { path = "../pack-format" }
+rfd = "0.15"
+serde_json.workspace = true

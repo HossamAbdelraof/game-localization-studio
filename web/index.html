@@ -3,32 +3,32 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>استوديو تعريب الألعاب</title>
+  <title>Game Translation Lab — استوديو ترجمة الألعاب</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-logo">ض</div>
+        <div class="brand-logo" aria-hidden="true">GT</div>
         <div>
-          <div class="brand-title">استوديو التعريب</div>
-          <div class="brand-sub">واجهة سريعة وواضحة</div>
+          <div class="brand-title">Game Translation Lab</div>
+          <div class="brand-sub">استوديو ترجمة الألعاب</div>
         </div>
       </div>
 
       <nav class="nav">
         <button class="nav-btn active" data-tab="games">
-          <span>ألعابي</span>
+          <span class="nav-icon" aria-hidden="true">▦</span><span>المشاريع</span>
         </button>
         <button class="nav-btn" data-tab="wizard" id="nav-wizard">
-          <span>خطوات التعريب</span>
+          <span class="nav-icon" aria-hidden="true">✎</span><span>ورشة الترجمة</span>
         </button>
         <button class="nav-btn" data-tab="engines">
-          <span>دليل المحركات</span>
+          <span class="nav-icon" aria-hidden="true">◇</span><span>المحركات</span>
         </button>
         <button class="nav-btn" data-tab="settings">
-          <span>الإعدادات</span>
+          <span class="nav-icon" aria-hidden="true">⚙</span><span>الإعدادات</span>
         </button>
       </nav>
 
@@ -42,27 +42,33 @@
     </aside>
 
     <main class="main-content">
+      <header class="app-topbar">
+        <div class="topbar-context"><span class="status-dot"></span><span>مساحة العمل المحلية</span><span class="topbar-separator">/</span><span id="topbar-current-view">المشاريع</span></div>
+        <div class="topbar-meta"><span class="topbar-version">تطبيق سطح المكتب</span><span class="avatar-chip">GT</span></div>
+      </header>
       <div id="toast" class="toast hidden"></div>
 
       <!-- TAB 1: GAMES -->
       <section class="tab-panel active" id="tab-games">
         <header class="page-header">
           <div>
-            <h1>ألعابي</h1>
-            <p class="muted">اختر لعبة من القائمة أو افتح مجلدها يدوياً لتبدأ التعريب في 4 خطوات بسيطة.</p>
+            <div class="eyebrow">مساحة العمل</div>
+            <h1>مشاريع الترجمة</h1>
+            <p class="muted">اكتشف لعبة، استخرج النصوص، وابدأ مشروع ترجمة قابل للمراجعة والتصدير.</p>
           </div>
-          <button class="btn btn-secondary" id="btn-discover">إعادة الفحص</button>
+          <button class="btn btn-secondary" id="btn-discover"><span aria-hidden="true">↻</span> فحص الألعاب</button>
         </header>
 
         <div class="quick-open-bar">
-          <input type="text" id="manual-path" class="input ltr-input" dir="ltr" placeholder="C:\EAGames\ItTakesTwo أو أي مجلد لعبة">
-          <button class="btn btn-secondary" id="btn-browse">اختيار مجلد</button>
-          <button class="btn btn-primary" id="btn-scan-manual">فتح اللعبة</button>
+          <div class="quick-open-copy"><span class="quick-open-icon">＋</span><div><strong>ابدأ من مجلد لعبة</strong><span>اختر التثبيت المحلي لاكتشاف الملفات المدعومة</span></div></div>
+          <input type="text" id="manual-path" class="input ltr-input" dir="ltr" placeholder="C:\\Games\\MyGame">
+          <button class="btn btn-secondary" id="btn-browse">استعراض</button>
+          <button class="btn btn-primary" id="btn-scan-manual">إنشاء مشروع</button>
         </div>
 
         <div class="section-block" id="saved-projects-block">
           <div class="section-head">
-            <h2>مشاريعك المحفوظة</h2>
+            <h2>المشاريع الأخيرة</h2>
             <span class="pill" id="projects-count">0</span>
           </div>
           <div id="projects-grid" class="cards-grid"></div>
@@ -292,8 +298,12 @@
                   </label>
                 </div>
                 <label class="field full top-gap">
-                  <span>سياق اللعبة وتعريف الشخصيات (اختياري — مثال: <span dir="ltr">Hero=البطل (ذكر)، Companion=المرافق (أنثى)</span>)</span>
-                  <textarea id="agent-context-notes" class="input textarea" rows="2" placeholder="Hero=البطل (ذكر)&#10;Companion=المرافق (أنثى)"></textarea>
+                  <span>سياق اللعبة وأسماء الشخصيات</span>
+                  <textarea id="agent-context-notes" class="input textarea" rows="3" placeholder="Hero=البطل (ذكر)&#10;Companion=المرافق (أنثى)"></textarea>
+                </label>
+                <label class="field full top-gap">
+                  <span>أصوات الشخصيات ولهجاتها <span class="muted">(سطر لكل شخصية — مثال: Cody — لهجته مصرية خفيفة، سريع المزاح)</span></span>
+                  <textarea id="agent-voice-notes" class="input textarea" rows="3" placeholder="Cody — لهجته مصرية خفيفة، سريع المزاح ويستخدم تعبيرات بسيطة.&#10;May — لهجتها مباشرة وواثقة، وتخفف حدتها مع العائلة."></textarea>
                 </label>
                 <div class="patch-actions top-gap">
                   <button class="btn btn-primary" id="btn-agent-start">بدء الوكيل (غير المترجم)</button>
