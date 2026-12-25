@@ -2,11 +2,11 @@
 
 ## Current Rust workspace
 
-The workspace is the native product. The Lab and Installer are separate Windows desktop executables built with eframe/egui. The Python app and `web/` assets remain in this GitHub checkout as a legacy reference; they are not the native runtime.
+The workspace is the native product. The Lab and Installer are separate Windows desktop executables The Lab is a Tauri 2 app with a static HTML/CSS/JS front end (WebView2 shapes and orders editable Arabic); the Installer uses eframe/egui. The Python app and `web/` assets remain in this GitHub checkout as a legacy reference; they are not the native runtime.
 
 ```text
 crates/
-  lab-app/          Native Game Translation Lab UI and local project workflows
+  lab-app/          Game Translation Lab UI (Tauri) and local project workflows
   lab-core/         Translation entries, character/accent profiles, validation
   model-provider/   OpenAI-compatible HTTP client for LM Studio and hosted endpoints;
                     Windows-native credential storage for provider secrets

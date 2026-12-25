@@ -44,10 +44,6 @@ impl OpenAiProvider {
             .collect())
     }
 
-    pub fn chat(&self, model: &str, prompt: &str) -> Result<String, String> {
-        self.complete(json!({"model":model,"max_tokens":8192,"messages":[{"role":"user","content":prompt}]}))
-    }
-
     /// One answer to `user` under fixed `system` rules.
     pub fn ask(&self, model: &str, system: &str, user: &str, temperature: f32) -> Result<String, String> {
         self.complete(json!({"model":model,"max_tokens":8192,"temperature":temperature,"messages":[
