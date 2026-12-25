@@ -195,6 +195,7 @@ function render() {
   $("character-names").replaceChildren(...Object.keys(view.characters).map((name) => option(name, name)));
   renderGames();
   renderText();
+  renderTypes();
   renderKnow();
   renderVoices();
   renderPack();
@@ -418,6 +419,7 @@ function renderPack() {
 function renderModel() {
   fill($("model-url"), view.prefs.model_url);
   fill($("model"), view.prefs.model);
+  fill($("workers"), String(view.prefs.workers || 3));
   $("key-note").textContent = view.model_key_saved
     ? t("يوجد مفتاح محفوظ لهذا العنوان في مخزن بيانات الاعتماد في ويندوز.", "A key for this address is saved in Windows Credential Manager.")
     : t("لا يوجد مفتاح محفوظ لهذا العنوان.", "No key is saved for this address.");
@@ -558,7 +560,7 @@ function rowNode(row) {
   entry.source.split(TOKENS).forEach((part, i) => part && source.append(i % 2 ? h("mark", { textContent: part }) : part));
   row.node = h("div", { className: "line" },
     h("input", { type: "checkbox", ariaLabel: t("تحديد للترجمة", "Select to translate"), onchange: (e) => editRow(row, { selected: e.target.checked }) }),
-    h("div", {}, source, h("small", { className: "about" }, h("bdi", { className: "key", dir: "ltr", textContent: entry.key }), h("bdi", { className: "who" }))),
+    h("div", {}, source, h("small", { className: "about" }, h("bdi", { className: "key", dir: "ltr", textContent: entry.key }), h("bdi", { className: "who" }), h("span", { textContent: row.type ? t(...TYPES[row.type]) : "" }))),
     h("span", { className: "state" }),
     h("div", {},
       h("textarea", { dir: "rtl", lang: "ar", spellcheck: false, rows: 1, value: entry.translation, ariaLabel: t("الترجمة", "Translation"), oninput: (e) => editRow(row, { translation: e.target.value }) }),
@@ -659,6 +661,20 @@ function step(direction) {
   if (next) focusRow(next);
   else if (direction > 0 && review.active) loadRows({ after: review.active.index, focus: "next" });
   else if (direction < 0 && review.page > 0) loadRows({ page: review.page - 1, focus: "last" });
+}
+
+const TYPES = {
+  dialogue: ["الحوارات", "Dialogue"], items: ["الأدوات والمهام", "Items and quests"], menus: ["القوائم والإعدادات", "Menus and settings"],
+  names: ["أسماء الشخصيات", "Character names"], places: ["أسماء الأماكن", "Place names"], controls: ["أزرار التحكم", "Controls"],
+  system: ["الأونلاين والشكر", "Online and credits"], technical: ["رموز تقنية", "Technical codes"],
+};
+
+function renderTypes() {
+  $("types").replaceChildren(h("strong", { textContent: t("ما الذي يُترجم؟", "What to translate?") }), ...view.types.map((type) => {
+    const box = h("input", { type: "checkbox", checked: type.selected === type.total, indeterminate: type.selected > 0 && type.selected < type.total, disabled: view.status.running,
+      onchange: async (e) => { await change("select_type", { id: type.id, selected: e.target.checked }); await loadRows(); } });
+    return h("label", {}, box, h("span", { textContent: t(...TYPES[type.id]) }), h("small", { textContent: `${type.selected}/${type.total}` }));
+  }));
 }
 
 function setFilter(filter, focus) {
@@ -934,6 +950,7 @@ function connect() {
     savePrefs({ model_url: e.target.value.trim() });
   });
   on("model", "change", (e) => savePrefs({ model: e.target.value.trim() }));
+  on("workers", "change", (e) => savePrefs({ workers: Math.min(16, Math.max(1, Math.trunc(Number(e.target.value)) || 3)) }));
   on("model-key", "input", sync);
   const saveKey = (key, done) => run("", t("تعذر حفظ المفتاح", "The key could not be saved"), async () => {
     await invoke("save_model_key", { key });

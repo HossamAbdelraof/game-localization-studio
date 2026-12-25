@@ -158,6 +158,9 @@ td:last-child:has(button) { width: 1%; white-space: nowrap; }
 #report p { flex: 1; }
 #report small { display: block; }
 #tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block-end: 8px; }
+#types { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-block: 6px; }
+#types label { display: flex; align-items: center; gap: 6px; }
+#types small { color: var(--muted); }
 #filters { display: flex; }
 #filters button { border-radius: 0; margin-inline-start: -1px; padding-inline: 12px; }
 #filters button:first-child { border-start-start-radius: 6px; border-end-start-radius: 6px; }

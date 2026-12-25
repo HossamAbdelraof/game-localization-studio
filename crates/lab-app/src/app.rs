@@ -9,7 +9,7 @@ use crate::{
 use game_translation_adapters::{
     GameScan, InstalledGame, game_title, installed_games, outputs_from_files, resolve_game_root, scan,
 };
-use game_translation_agent::{Character, Control, Event, Job, Knowledge, Line, Model, Status, explain};
+use game_translation_agent::{CATEGORIES, Character, Classifier, Control, Event, Job, Knowledge, Line, Model, Status, explain};
 use game_translation_catalog_core::{CatalogClient, PackSummary};
 use game_translation_lab_core::{AccentAssignment, AccentProfile, load_accent_json};
 use game_translation_model_provider::{OpenAiProvider, delete_api_key, load_api_key, store_api_key};
@@ -46,6 +46,9 @@ struct Preferences {
     model_url: String,
     model: String,
     catalog_url: String,
+    /// Agents translating at once; 0 for the default.
+    #[serde(default)]
+    workers: usize,
 }
 
 #[derive(Default)]
@@ -135,6 +138,7 @@ impl Lab {
             model_url: or(text("model_url"), LOCAL_MODEL_URL),
             model: or(text("model"), "google/gemma-4-e4b"),
             catalog_url: or(text("catalog_url"), DEFAULT_CATALOG),
+            workers: value["workers"].as_u64().unwrap_or(0) as usize,
         };
     }
 
@@ -301,7 +305,10 @@ impl Lab {
 
     fn row(&self, index: usize) -> Value {
         let problem = self.entries.get(index).map(|e| note_text(&e.note, self.prefs.english));
-        json!({"index": index, "locked": self.queued.contains(&index), "entry": self.entries.get(index), "problem": problem})
+        let entry = self.entries.get(index);
+        // Without knowledge: names and places found later still show their type by sheet and key.
+        let kind = entry.map(|e| Classifier::new(&Knowledge::default()).category(&e.file, &e.key, &e.source));
+        json!({"index": index, "locked": self.queued.contains(&index), "entry": entry, "problem": problem, "type": kind})
     }
 
     /// `after` opens the page holding the first match past that line, so moving
@@ -364,6 +371,17 @@ impl Lab {
         for entry in self.entries.iter().filter(|e| !e.character.is_empty()) {
             *characters.entry(&entry.character).or_default() += 1;
         }
+        let sorter = Classifier::new(&self.knowledge);
+        let mut types: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+        for entry in &self.entries {
+            let count = types.entry(sorter.category(&entry.file, &entry.key, &entry.source)).or_default();
+            count.0 += 1;
+            count.1 += usize::from(entry.selected);
+        }
+        let types: Vec<Value> = CATEGORIES
+            .iter()
+            .filter_map(|(id, _)| types.get(id).map(|(total, selected)| json!({"id": id, "total": total, "selected": selected})))
+            .collect();
         let saved = |account: String| matches!(load_api_key(&account), Ok(Some(_)));
         json!({
             "prefs": self.prefs,
@@ -382,6 +400,7 @@ impl Lab {
                 "fonts": s.fonts,
             })),
             "characters": characters,
+            "types": types,
             "knowledge": self.knowledge,
             "unclear": self.knowledge.unclear().iter().map(|c| &c.name).collect::<Vec<_>>(),
             "wiki_missing": self.wiki_missing,
@@ -516,8 +535,8 @@ async fn extract_text(lab: State<'_, Shared>, language: String) -> Result<Value,
     let code = language.clone();
     let entries = work(
         &lab,
-        |lab| Ok((lab.scan.clone().ok_or("choose a game first")?, lab.entries.clone())),
-        move |(scan, previous)| project::extract_entries(&scan, &code, &previous),
+        |lab| Ok((lab.scan.clone().ok_or("choose a game first")?, lab.entries.clone(), lab.knowledge.clone())),
+        move |(scan, previous, knowledge)| project::extract_entries(&scan, &code, &previous, &knowledge),
     )
     .await?;
     let mut lab = lock(&lab);
@@ -564,6 +583,21 @@ fn edit_row(lab: State<Shared>, index: usize, edit: Edit) -> Result<Value, Strin
     Ok(json!({"row": lab.row(index), "status": lab.status()}))
 }
 
+/// Choose a whole type of text, such as menus or place names.
+#[tauri::command]
+fn select_type(lab: State<Shared>, id: String, selected: bool) -> Result<Value, String> {
+    let mut lab = lock(&lab);
+    lab.idle()?;
+    let sorter = Classifier::new(&lab.knowledge);
+    for entry in &mut lab.entries {
+        if sorter.category(&entry.file, &entry.key, &entry.source) == id {
+            entry.selected = selected;
+        }
+    }
+    lab.dirty = true;
+    Ok(lab.view())
+}
+
 #[tauri::command]
 fn select_rows(lab: State<Shared>, filter: RowFilter, search: String, selected: bool) -> Result<(), String> {
     let mut lab = lock(&lab);
@@ -598,6 +632,7 @@ fn start_translation(lab: State<Shared>, review: bool) -> Result<(), String> {
         knowledge: lab.knowledge.clone(),
         accents: lab.accents.clone(),
         assignments: lab.prefs.accent_assignments.clone(),
+        workers: lab.prefs.workers,
     };
     std::thread::spawn(move || {
         let emit = |event| {
@@ -691,6 +726,13 @@ async fn discover_game(lab: State<'_, Shared>) -> Result<Value, String> {
     let mut lab = lock(&lab);
     lab.knowledge = knowledge;
     lab.wiki_missing = wiki_missing;
+    // Names and places just learnt stay untranslated unless the user asks.
+    let sorter = Classifier::new(&lab.knowledge);
+    for entry in lab.entries.iter_mut().filter(|e| e.status == EntryStatus::Pending) {
+        if matches!(sorter.category(&entry.file, &entry.key, &entry.source), "names" | "places") {
+            entry.selected = false;
+        }
+    }
     lab.dirty = true;
     Ok(lab.view())
 }
@@ -959,7 +1001,7 @@ async fn export_file(window: WebviewWindow, lab: State<'_, Shared>, text: String
 pub fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         state, status, list_games, choose_folder, open_game, extract_text, import_translations, rows, rows_at, edit_row,
-        select_rows, start_translation, pause_translation, stop_translation, check_translations, discover_game,
+        select_rows, select_type, start_translation, pause_translation, stop_translation, check_translations, discover_game,
         confirm_character, dismiss_character, save_notes, set_voice, open_wiki, save_preferences, reload_accents, find_models,
         save_model_key, save_pack_settings, choose_pack_files, choose_originals, save_pack, upload_pack, open_file,
         file_text, analyze_file, export_file

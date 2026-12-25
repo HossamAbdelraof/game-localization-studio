@@ -1,8 +1,7 @@
 //! A game's lines and settings, saved so long translation runs survive a restart.
 use crate::{EntryStatus, HarnessEntry, app_data, validate_translation_row};
-use game_translation_agent::Knowledge;
+use game_translation_agent::{Classifier, Knowledge};
 use game_translation_adapters::{BuildOptions, GameScan, Translations, build, extract};
-use game_translation_lab_core::has_translatable_text;
 use game_translation_pack::{OutputFile, PackInfo, build_pack, game_id_from_title};
 use std::{
     collections::HashMap,
@@ -52,16 +51,17 @@ pub fn save(title: &str, saved: &Saved) -> Result<(), String> {
 }
 
 /// Read the game's text, keeping work already done on unchanged lines.
-pub fn extract_entries(scan: &GameScan, language: &str, previous: &[HarnessEntry]) -> Result<Vec<HarnessEntry>, String> {
+pub fn extract_entries(scan: &GameScan, language: &str, previous: &[HarnessEntry], knowledge: &Knowledge) -> Result<Vec<HarnessEntry>, String> {
     let known: HashMap<(&str, &str, &str), &HarnessEntry> =
         previous.iter().map(|e| ((e.file.as_str(), e.key.as_str(), e.source.as_str()), e)).collect();
+    let sorter = Classifier::new(knowledge);
     Ok(extract(scan, language)?
         .into_iter()
         .map(|line| match known.get(&(line.file.as_str(), line.key.as_str(), line.source.as_str())) {
             Some(entry) => (*entry).clone(),
             None => {
                 let mut entry = HarnessEntry::new(&line.file, &line.key, &line.source);
-                entry.selected = has_translatable_text(&line.source);
+                entry.selected = sorter.translated_by_default(&line.file, &line.key, &line.source);
                 entry
             }
         })

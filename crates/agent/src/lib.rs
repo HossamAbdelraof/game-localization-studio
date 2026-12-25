@@ -1,9 +1,11 @@
 //! The translation agent: studies the game, translates scene by scene, checks
 //! every line, repairs what fails and asks the user when it is not sure.
+mod category;
 mod check;
 mod know;
 mod wiki;
 
+pub use category::{CATEGORIES, Classifier};
 pub use check::explain;
 pub use know::{Character, Knowledge, Place, Wiki, discover};
 
@@ -25,8 +27,9 @@ use std::{
 
 const BATCH_LINES: usize = 20;
 const BATCH_CHARS: usize = 1_800;
-// shortcut: fixed for local servers, make it a setting if hosted models feel slow.
+/// Agents working at once when the user has not chosen a number.
 const WORKERS: usize = 3;
+const MAX_WORKERS: usize = 16;
 const MAX_PROVIDER_FAILURES: u32 = 3;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -59,6 +62,8 @@ pub struct Job {
     pub knowledge: Knowledge,
     pub accents: Vec<AccentProfile>,
     pub assignments: AccentAssignment,
+    /// How many agents pull from the queue at once; 0 for the default.
+    pub workers: usize,
 }
 
 #[derive(Default)]
@@ -178,6 +183,8 @@ struct Task<'a> {
     note: String,
     draft: String,
     attempts: u32,
+    /// Lines with the same text, speaker and dialect: translated once.
+    copies: Vec<(usize, &'a str, &'a str)>,
 }
 
 struct Batch<'a> {
@@ -243,6 +250,7 @@ fn plan<'a>(job: &'a Job, emit: &(dyn Fn(Event) + Sync)) -> VecDeque<Batch<'a>> 
     let mut lines: Vec<&Line> = job.lines.iter().filter(|l| job.todo.contains(&l.id)).collect();
     lines.sort_by_cached_key(|l| (l.file.clone(), natural_key(&l.key)));
     let mut by_accent: BTreeMap<String, Vec<Task>> = BTreeMap::new();
+    let mut seen: HashMap<(String, &str, String), usize> = HashMap::new();
     for line in lines {
         let (speaker, character) = job.knowledge.speaker(line, keys.as_ref());
         let first = |a: &str, b: Option<&str>| if a.is_empty() { b.unwrap_or_default().to_owned() } else { a.to_owned() };
@@ -253,12 +261,19 @@ fn plan<'a>(job: &'a Job, emit: &(dyn Fn(Event) + Sync)) -> VecDeque<Batch<'a>> 
         };
         let accent = job.assignments.resolve_for(&profile).unwrap_or_default();
         let (lead, text, trail) = split_wrapping(&line.source);
-        let task = Task { line, speaker, character, lead, text, trail, note: String::new(), draft: String::new(), attempts: 0 };
+        let task = Task { line, speaker, character, lead, text, trail, note: String::new(), draft: String::new(), attempts: 0, copies: Vec::new() };
         if !accent.is_empty() && !job.accents.iter().any(|a| a.id == accent) {
             emit(Event::Line(task.update(Status::Failed, "the chosen dialect file is missing".into())));
             continue;
         }
-        by_accent.entry(accent).or_default().push(task);
+        let tasks = by_accent.entry(accent.clone()).or_default();
+        match seen.get(&(accent.clone(), text, task.speaker.clone())) {
+            Some(&at) => tasks[at].copies.push((line.id, lead, trail)),
+            None => {
+                seen.insert((accent, text, task.speaker.clone()), tasks.len());
+                tasks.push(task);
+            }
+        }
     }
     let mut batches = VecDeque::new();
     for (accent, tasks) in by_accent {
@@ -313,7 +328,8 @@ pub fn translate(job: &Job, control: &Control, emit: &(dyn Fn(Event) + Sync)) ->
     let names = job.knowledge.characters.iter().flat_map(|c| std::iter::once(&c.name).chain(&c.aliases)).flat_map(|n| wiki::words(n)).collect();
     let run = Run { job, control, emit, report: Mutex::default(), done: Mutex::default(), names };
     std::thread::scope(|scope| {
-        for _ in 0..WORKERS {
+        let workers = if job.workers == 0 { WORKERS } else { job.workers.min(MAX_WORKERS) };
+        for _ in 0..workers {
             scope.spawn(|| {
                 while !control.stopped() {
                     let Some(batch) = queue.lock().unwrap().pop_front() else { break };
@@ -349,7 +365,23 @@ impl<'a> Run<'a> {
         if status == Status::Passed {
             self.done.lock().unwrap().insert(task.line.id, task.draft.clone());
         }
-        (self.emit)(Event::Line(task.update(status, note)));
+        let update = task.update(status, note);
+        for &(id, lead, trail) in &task.copies {
+            let translation =
+                if update.translation.is_empty() { String::new() } else { format!("{lead}{}{trail}", task.draft) };
+            (self.emit)(Event::Line(Update { id, translation, ..update.clone() }));
+        }
+        let copies = task.copies.len();
+        if copies > 0 {
+            let mut report = self.report.lock().unwrap();
+            report.lines += copies;
+            *match status {
+                Status::Passed => &mut report.first_try,
+                Status::NeedsReview => &mut report.review,
+                Status::Failed => &mut report.failed,
+            } += copies;
+        }
+        (self.emit)(Event::Line(update));
     }
 
     /// The translated lines just before the batch in the same file.
@@ -516,7 +548,7 @@ mod tests {
             .collect();
         Job {
             model, game: "Moon Quest".into(), todo: lines.iter().map(|l| l.id).collect(), lines,
-            knowledge: Knowledge::default(), accents: Vec::new(), assignments: AccentAssignment::default(),
+            knowledge: Knowledge::default(), accents: Vec::new(), assignments: AccentAssignment::default(), workers: 0,
         }
     }
 
@@ -605,6 +637,17 @@ mod tests {
         assert_eq!(people, [("Lena", "model", 2), ("Tom", "text", 2)]);
         assert_eq!((known.characters[0].arabic_name.as_str(), known.places[0].name.as_str()), ("لينا", "Harbor"));
         assert!(!known.speaker_pattern.is_empty());
+    }
+
+    #[test]
+    fn identical_lines_are_sent_once() {
+        let model = serve(|_, user| {
+            assert_eq!(user.matches("Run now").count(), 1, "{user}");
+            Some(json!({"items": [{"id": 1, "translation": "اجرِ"}]}).to_string())
+        });
+        let (found, _, report) = collect(&job(model, &["Run now", " Run now ", "Run now"]), &Control::default());
+        assert_eq!(found[&1].translation, " اجر ");
+        assert_eq!((found.len(), report.lines), (3, 3));
     }
 
     #[test]

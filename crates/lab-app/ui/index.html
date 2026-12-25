@@ -201,6 +201,7 @@
           <button type="button" id="answer"></button>
           <button type="button" id="report-close" data-ar="إغلاق" data-en="Dismiss"></button>
         </div>
+        <div id="types" role="group" data-ar-label="أنواع النصوص التي تُترجم" data-en-label="Types of text to translate"></div>
         <div id="tools">
           <div id="filters" role="group" data-ar-label="عرض السطور" data-en-label="Show lines"></div>
           <input id="search" type="search" dir="auto" data-ar-hint="بحث في النص أو المفتاح أو الملف" data-en-hint="Search text, key or file" data-ar-label="بحث" data-en-label="Search">
@@ -288,6 +289,7 @@
           <button type="button" id="key-delete" data-ar="حذف المفتاح المحفوظ" data-en="Delete the saved key"></button>
         </form>
         <label class="wide"><span data-ar="اسم النموذج" data-en="Model name"></span><input id="model" dir="ltr" spellcheck="false"></label>
+        <label class="wide"><span data-ar="عدد الوكلاء المتوازيين" data-en="Agents working at once"></span><input id="workers" type="number" min="1" max="16" dir="ltr"><small data-ar="كل وكيل يسحب مجموعة سطور من الطابور. مع LM Studio لا يزيد عن قيمة Parallel للنموذج، والخدمات السحابية تتحمل 8 أو أكثر." data-en="Each agent takes a group of lines from the queue. With LM Studio stay within the model's Parallel value; hosted services can take 8 or more."></small></label>
       </div>
       <div class="actions"><button type="button" id="find-models" class="primary" data-idle data-ar="البحث عن النماذج" data-en="Find models"></button></div>
       <div id="models" role="radiogroup" data-ar-label="النماذج المتاحة" data-en-label="Available models"></div>
