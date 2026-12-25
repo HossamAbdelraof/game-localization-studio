@@ -164,6 +164,7 @@ const keepFile = async () =>
 
 function go(page) {
   current = page;
+  if ($("message").className === "done") say("");
   render();
   if (page === "review") loadRows();
   document.querySelector(`#page-${page} h1`).focus();
@@ -336,7 +337,7 @@ function characterRow(character) {
   return h("tr", {},
     h("th", { scope: "row" },
       h("bdi", { textContent: character.name }),
-      character.aliases.length > 0 && h("small", { dir: "auto", textContent: listed(character.aliases) }),
+      character.aliases.length > 0 && h("small", {}, h("bdi", { textContent: listed(character.aliases) })),
       h("small", { textContent: facts }),
       character.samples.length > 0 && h("details", {}, h("summary", { textContent: t("أمثلة من النص", "Examples from the text") }), ...character.samples.map((sample) => h("q", { dir: "auto", textContent: sample })))),
     text("arabic_name", t("الاسم بالعربية", "Arabic name")),
@@ -367,7 +368,7 @@ function renderVoices() {
     const set = (edit) => change("set_voice", { name, ...voice, ...edit });
     const about = listed([character?.arabic_name, character?.role]);
     return h("tr", {},
-      h("th", { scope: "row" }, h("bdi", { textContent: name }), about && h("small", { dir: "auto", textContent: about })),
+      h("th", { scope: "row" }, h("bdi", { textContent: name }), about && h("small", {}, h("bdi", { textContent: about }))),
       h("td", {}, fillAccents(h("select", { ariaLabel: `${t("اللهجة", "Dialect")}: ${name}`, onchange: (e) => set({ accent: e.target.value }) }), voice.accent, t("لهجة المجموعة أو اللعبة", "Group's or game's"))),
       h("td", {}, h("input", { type: "text", dir: "auto", value: voice.groups, ariaLabel: `${t("المجموعات", "Groups")}: ${name}`, onchange: (e) => set({ groups: e.target.value }) })));
   }));
@@ -598,7 +599,7 @@ function activate(row) {
   $("line-character").disabled = $("line-accent").disabled = !row;
   $("line-character").value = row?.entry.character ?? "";
   $("line-file").textContent = row?.entry.file ?? "";
-  if (!row) return;
+  if (!row) return $("line-accent").replaceChildren();
   row.node.classList.add("active");
   fillAccents($("line-accent"), row.entry.accent_override, t("لهجة الشخصية أو اللعبة", "Character's or game's"));
 }

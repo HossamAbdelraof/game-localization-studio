@@ -220,6 +220,7 @@ dialog .actions { margin-block: 22px 0; }
   body { grid-template-columns: 212px minmax(0, 1fr); }
   .line { grid-template-columns: 34px minmax(0, 1fr) 84px minmax(0, 1fr); }
   #page-review { padding-inline: 16px; }
+  #keys { display: none; }
 }
 @media (max-height: 740px) {
   #rail { padding-block: 10px; }
