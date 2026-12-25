@@ -44,11 +44,23 @@ impl OpenAiProvider {
             .collect())
     }
 
-    /// One answer to `user` under fixed `system` rules.
-    pub fn ask(&self, model: &str, system: &str, user: &str, temperature: f32) -> Result<String, String> {
-        self.complete(json!({"model":model,"max_tokens":8192,"temperature":temperature,"messages":[
+    /// One answer to `user` under fixed `system` rules. Without `think` the
+    /// model is asked to answer directly, which is several times faster.
+    pub fn ask(&self, model: &str, system: &str, user: &str, temperature: f32, think: bool) -> Result<String, String> {
+        let mut body = json!({"model":model,"max_tokens":8192,"temperature":temperature,"messages":[
             {"role":"system","content":system},{"role":"user","content":user}
-        ]}))
+        ]});
+        if !think {
+            body["reasoning_effort"] = "none".into();
+            match self.complete(body.clone()) {
+                // Some services reject the switch; ask them without it.
+                Err(error) if error.contains("400") => {
+                    body.as_object_mut().ok_or("invalid request")?.remove("reasoning_effort");
+                }
+                answer => return answer,
+            }
+        }
+        self.complete(body)
     }
 
     fn complete(&self, body: serde_json::Value) -> Result<String, String> {

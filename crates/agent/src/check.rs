@@ -50,7 +50,9 @@ pub(crate) fn issues(source: &str, text: &str, speaker: Option<&Character>, name
         return vec!["EMPTY".into()];
     }
     let entry = |target: &str| TranslationEntry { key: "k".into(), source: source.into(), target: target.into() };
-    if !validate_translation(&entry(""), &entry(text)).is_empty() {
+    // `[Name]` tags may be translated, but not dropped.
+    let tags = |t: &str| t.matches('[').count();
+    if !validate_translation(&entry(""), &entry(text)).is_empty() || tags(source) != tags(text) {
         found.push("PLACEHOLDERS".into());
     }
     if (CC.is_match(source) && !CC.is_match(text)) || (NO_CC.is_match(source) && !NO_CC.is_match(text)) {
@@ -139,6 +141,8 @@ mod tests {
         for (source, text, expected) in [
             ("Hi {name}, open the <b>gate</b>", "أهلاً {name}، افتح <b>البوابة</b>", None),
             ("Hi {name}", "أهلاً", Some("PLACEHOLDERS")),
+            ("[Lena] Hi there", "أهلاً", Some("PLACEHOLDERS")),
+            ("[Lena] Hi there", "[لينا] أهلاً", None),
             ("Hello there", "Hello there", Some("UNTRANSLATED")),
             ("Use the slingshot", "استخدم slingshot", Some("ENGLISH_LEFT:slingshot")),
             ("Lena plays on Xbox", "Lena بتلعب على Xbox", None),

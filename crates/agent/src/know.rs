@@ -344,7 +344,7 @@ pub(crate) fn discover_with(
     }
 
     let user = format!("GAME: {game}\n{}\nSAMPLES:\n{}", facts(&knowledge), sample(lines));
-    let reply = model.provider.ask(&model.name, PROMPT, &user, 0.1);
+    let reply = model.provider.ask(&model.name, PROMPT, &user, 0.1, false);
     let failed = reply.as_ref().err().cloned();
     let answer = reply.ok().and_then(|r| answer_json(&r)).unwrap_or_default();
     let text = |value: &Value| value.as_str().unwrap_or_default().trim().to_owned();
