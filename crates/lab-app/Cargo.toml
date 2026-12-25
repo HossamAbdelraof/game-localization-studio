@@ -4,11 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[build-dependencies]
+tauri-build = "2"
+
 [dependencies]
-eframe = "0.33"
-egui = "0.33"
+game-translation-agent = { path = "../agent" }
 game-translation-adapters = { path = "../game-adapters" }
-game-translation-app-ui = { path = "../app-ui" }
 game-translation-catalog-core = { path = "../catalog-core" }
 game-translation-lab-core = { path = "../lab-core" }
 game-translation-model-provider = { path = "../model-provider" }
@@ -16,3 +17,5 @@ game-translation-pack = { path = "../pack-format" }
 rfd = "0.15"
 serde_json.workspace = true
 serde.workspace = true
+# `custom-protocol` serves the embedded `ui/` folder without the Tauri CLI.
+tauri = { version = "2", features = ["custom-protocol"] }

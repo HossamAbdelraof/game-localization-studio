@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "The window calls only this app's own commands; no Tauri core or plugin API is granted.",
+  "windows": ["main"],
+  "permissions": []
+}

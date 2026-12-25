@@ -1,9 +1,14 @@
 //! A game's lines and settings, saved so long translation runs survive a restart.
 use crate::{EntryStatus, HarnessEntry, app_data, validate_translation_row};
+use game_translation_agent::Knowledge;
 use game_translation_adapters::{BuildOptions, GameScan, Translations, build, extract};
 use game_translation_lab_core::has_translatable_text;
 use game_translation_pack::{OutputFile, PackInfo, build_pack, game_id_from_title};
-use std::{collections::HashMap, fs, path::PathBuf};
+use std::{
+    collections::HashMap,
+    fs,
+    path::PathBuf,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -19,9 +24,11 @@ pub struct PackSettings {
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Saved {
     pub settings: PackSettings,
     pub entries: Vec<HarnessEntry>,
+    pub knowledge: Knowledge,
 }
 
 fn project_path(title: &str) -> PathBuf {
@@ -137,6 +144,15 @@ pub fn pack(settings: &PackSettings, files: &[OutputFile], dialect: Option<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn projects_saved_before_knowledge_existed_still_load() {
+        let old = r#"{"settings":{"title":"G","source_lang":"en"},"entries":[{"file":"f","key":"a","source":"Hi","character":"Mira",
+            "groups":"crew","accent_override":"","translation":"أهلاً","selected":true,"attempts":1,"status":"Passed","note":""}]}"#;
+        let saved: Saved = serde_json::from_str(old).unwrap();
+        assert_eq!((saved.settings.title.as_str(), saved.entries[0].translation.as_str()), ("G", "أهلاً"));
+        assert!(saved.knowledge.characters.is_empty());
+    }
 
     #[test]
     fn imports_python_sheets_and_flat_maps() {

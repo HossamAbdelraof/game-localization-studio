@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>Game Translation Lab</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <nav id="rail" data-ar-label="الخطوات" data-en-label="Steps">
+    <p class="brand" dir="ltr">Game Translation Lab</p>
+    <ol>
+      <li><button type="button" data-page="game"><b>1</b><span data-ar="اللعبة" data-en="Game"></span><small id="nav-game" dir="auto"></small></button></li>
+      <li><button type="button" data-page="text"><b>2</b><span data-ar="النصوص" data-en="Text"></span><small id="nav-text"></small></button></li>
+      <li><button type="button" data-page="know"><b>3</b><span data-ar="تعرّف على اللعبة" data-en="Know the game"></span><small id="nav-know"></small></button></li>
+      <li><button type="button" data-page="voices"><b>4</b><span data-ar="اللهجات" data-en="Dialects"></span><small id="nav-voices"></small></button></li>
+      <li><button type="button" data-page="review"><b>5</b><span data-ar="الترجمة والمراجعة" data-en="Translate and review"></span><small id="nav-review"></small></button></li>
+      <li><button type="button" data-page="pack"><b>6</b><span data-ar="الحزمة" data-en="Pack"></span><small id="nav-pack"></small></button></li>
+    </ol>
+    <ul>
+      <li><button type="button" data-page="model"><b></b><span data-ar="نموذج الترجمة" data-en="Translation model"></span><small id="nav-model" dir="ltr"></small></button></li>
+      <li><button type="button" data-page="file"><b></b><span data-ar="ترجمة ملف واحد" data-en="Translate a single file"></span><small id="nav-file" dir="ltr"></small></button></li>
+    </ul>
+    <button type="button" id="language"></button>
+  </nav>
+
+  <main>
+    <div id="error" role="alert" hidden>
+      <h2 id="error-title"></h2>
+      <p id="error-hint"></p>
+      <pre id="error-detail" dir="ltr" tabindex="0"></pre>
+      <div class="actions">
+        <button type="button" id="error-copy" data-ar="نسخ التفاصيل" data-en="Copy details"></button>
+        <button type="button" id="error-close" data-ar="إغلاق" data-en="Dismiss"></button>
+      </div>
+    </div>
+
+    <section id="page-game" class="page" hidden>
+      <h1 tabindex="-1" data-ar="اختر اللعبة" data-en="Choose a game"></h1>
+      <p class="lead" data-ar="البرنامج يقرأ ملفات اللعبة فقط، ولا يغيّر أي شيء داخل مجلدها." data-en="The app only reads the game's files. It never changes anything in the game folder."></p>
+      <div class="actions">
+        <button type="button" id="choose-folder" class="primary" data-idle data-ar="اختيار مجلد لعبة…" data-en="Choose a game folder…"></button>
+        <button type="button" id="open-last" data-idle data-ar="متابعة آخر لعبة" data-en="Continue the last game"></button>
+        <bdi id="last-path" class="path" dir="ltr"></bdi>
+      </div>
+      <h2 data-ar="ألعاب مثبتة على هذا الجهاز" data-en="Games installed on this PC"></h2>
+      <p id="games-note" class="quiet"></p>
+      <ul id="games"></ul>
+    </section>
+
+    <section id="page-text" class="page" hidden>
+      <h1 tabindex="-1" data-ar="نصوص اللعبة" data-en="The game's text"></h1>
+      <div id="text-empty" class="empty">
+        <p id="text-empty-note"></p>
+        <div class="actions">
+          <button type="button" class="primary" data-go="game" data-ar="اختيار لعبة" data-en="Choose a game"></button>
+          <button type="button" id="text-to-pack" data-go="pack" data-ar="بناء حزمة من ملفات جاهزة" data-en="Pack finished files instead"></button>
+        </div>
+      </div>
+      <div id="text-found">
+        <dl class="facts">
+          <div><dt data-ar="اللعبة" data-en="Game"></dt><dd id="scan-title" dir="auto"></dd></div>
+          <div><dt data-ar="المحرك" data-en="Engine"></dt><dd id="scan-engine" dir="auto"></dd></div>
+          <div><dt data-ar="المجلد" data-en="Folder"></dt><dd><bdi id="scan-root" class="path" dir="ltr"></bdi></dd></div>
+        </dl>
+        <h2 id="languages-title" data-ar="اختر اللغة التي ستترجم منها" data-en="Choose the language to translate from"></h2>
+        <div id="languages" role="radiogroup" aria-labelledby="languages-title"></div>
+        <p id="target-note" class="lead"></p>
+        <div class="actions">
+          <button type="button" id="text-next" class="primary" data-go="know" data-ar="التالي: تعرّف على اللعبة" data-en="Next: know the game"></button>
+          <button type="button" id="extract" data-idle></button>
+          <button type="button" id="import" data-ar="استيراد ترجمة جاهزة…" data-en="Import a finished translation…"></button>
+        </div>
+        <p id="import-note" class="quiet" data-ar="الاستيراد يقبل ملف JSON أو sheets.json من نسخة بايثون." data-en="Import accepts a JSON text map, or sheets.json from the Python version."></p>
+      </div>
+    </section>
+
+    <section id="page-know" class="page" hidden>
+      <h1 tabindex="-1" data-ar="تعرّف على اللعبة" data-en="Know the game"></h1>
+      <div id="know-empty" class="empty">
+        <p data-ar="استخرج نصوص اللعبة أولاً، حتى يبحث البرنامج فيها عن الشخصيات والأماكن." data-en="Extract the game's text first, so the app can look for characters and places in it."></p>
+        <button type="button" class="primary" data-go="text" data-ar="استخراج النصوص" data-en="Extract the text"></button>
+      </div>
+      <div id="know-body">
+        <p class="lead" data-ar="يبحث البرنامج عن شخصيات اللعبة وأماكنها، فتخرج الأسماء والضمائر صحيحة في الترجمة. هذه الخطوة اختيارية." data-en="The app finds the game's characters and places, so names and pronouns come out right in the translation. This step is optional."></p>
+        <label class="check"><input type="checkbox" id="online"><span><b data-ar="البحث في ويكي اللعبة على الإنترنت" data-en="Look the game up in its online wiki"></b><small id="online-note"></small></span></label>
+        <div class="actions">
+          <button type="button" id="discover" data-idle></button>
+          <button type="button" id="know-next" data-go="voices"></button>
+        </div>
+        <details id="know-log"><summary data-ar="سجل العمل" data-en="Work log"></summary><pre dir="ltr" tabindex="0"></pre></details>
+
+        <form id="wiki-ask" class="question">
+          <h2 data-ar="ما رابط ويكي هذه اللعبة؟" data-en="What is the link of this game's wiki?"></h2>
+          <p id="wiki-ask-note"></p>
+          <div class="actions">
+            <label><span class="hidden-text" data-ar="رابط الويكي" data-en="Wiki link"></span><input id="wiki-address" dir="ltr" spellcheck="false" placeholder="https://….fandom.com"></label>
+            <button id="wiki-search" class="primary" data-ar="البحث من جديد" data-en="Search again"></button>
+            <button type="button" id="wiki-skip" data-ar="المتابعة بدون ويكي" data-en="Continue without a wiki"></button>
+          </div>
+        </form>
+
+        <div id="wiki">
+          <h2 data-ar="الويكي المستخدم" data-en="The wiki used"></h2>
+          <p><button type="button" id="open-wiki" class="link" dir="auto"></button> <span id="wiki-provider" class="quiet"></span> <button type="button" id="other-wiki" class="link" data-ar="استخدام ويكي آخر" data-en="Use another wiki"></button></p>
+          <p id="wiki-summary" dir="auto"></p>
+        </div>
+
+        <div id="questions">
+          <h2 data-ar="أسئلة سريعة" data-en="Quick questions"></h2>
+          <p class="lead" data-ar="هذه الأسماء تتكرر في النص ولم نعرف جنس أصحابها. إجابتك تضبط الضمائر." data-en="These names appear often and their gender is unknown. Your answer sets the pronouns."></p>
+          <ul id="question-list" class="question"></ul>
+        </div>
+
+        <h2 id="characters-title" data-ar="الشخصيات" data-en="Characters"></h2>
+        <p id="characters-empty" class="quiet" data-ar="لا توجد شخصيات بعد. ابدأ البحث أعلاه، أو أضف شخصية بنفسك." data-en="No characters yet. Start the search above, or add one yourself."></p>
+        <table id="characters" aria-labelledby="characters-title">
+          <thead><tr>
+            <th data-ar="الاسم في اللعبة" data-en="Name in the game"></th>
+            <th data-ar="الاسم بالعربية" data-en="Arabic name"></th>
+            <th data-ar="الجنس" data-en="Gender"></th>
+            <th data-ar="الدور" data-en="Role"></th>
+            <th><span class="hidden-text" data-ar="إجراءات" data-en="Actions"></span></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+        <form id="add-character" class="actions">
+          <label><span class="hidden-text" data-ar="اسم شخصية جديدة" data-en="New character's name"></span><input id="new-character" dir="auto" autocomplete="off" data-ar-hint="اسم شخصية جديدة" data-en-hint="New character's name"></label>
+          <button data-ar="إضافة شخصية" data-en="Add character"></button>
+        </form>
+        <details id="places">
+          <summary id="places-title"></summary>
+          <ul id="place-list"></ul>
+        </details>
+
+        <h2 data-ar="ملاحظاتك للمترجم" data-en="Your notes for the translator"></h2>
+        <div class="columns">
+          <label><span data-ar="عن اللعبة وأسلوبها" data-en="About the game and its style"></span><textarea id="notes" dir="auto" rows="5"></textarea></label>
+          <label><span data-ar="مصطلحات ثابتة، كل مصطلح في سطر" data-en="Fixed terms, one per line"></span><textarea id="glossary" dir="auto" rows="5" placeholder="Lighthouse = المنارة"></textarea></label>
+        </div>
+      </div>
+    </section>
+
+    <section id="page-voices" class="page" hidden>
+      <h1 tabindex="-1" data-ar="اللهجات" data-en="Dialects"></h1>
+      <h2 id="default-title" data-ar="لهجة اللعبة كلها" data-en="Dialect for the whole game"></h2>
+      <div id="accents" role="radiogroup" aria-labelledby="default-title"></div>
+
+      <h2 id="voice-title" data-ar="لهجة كل شخصية" data-en="Each character's dialect"></h2>
+      <p class="lead" data-ar="اختياري. لهجة الشخصية تغلب لهجة مجموعتها، ولهجة المجموعة تغلب لهجة اللعبة." data-en="Optional. A character's dialect wins over its group's, and a group's over the game's."></p>
+      <div id="voices-empty" class="actions">
+        <p class="quiet" data-ar="لم تُعرف شخصيات اللعبة بعد." data-en="The game's characters are not known yet."></p>
+        <button type="button" data-go="know" data-ar="تعرّف على اللعبة" data-en="Know the game"></button>
+      </div>
+      <table id="voices" aria-labelledby="voice-title">
+        <thead><tr>
+          <th data-ar="الشخصية" data-en="Character"></th>
+          <th data-ar="اللهجة" data-en="Dialect"></th>
+          <th data-ar="المجموعات، بينها فواصل" data-en="Groups, separated by commas"></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <h2 data-ar="لهجات المجموعات" data-en="Group dialects"></h2>
+      <ul id="groups"></ul>
+      <form id="group-form" class="actions">
+        <label><span class="hidden-text" data-ar="اسم المجموعة" data-en="Group name"></span><input id="group-name" dir="auto" autocomplete="off" data-ar-hint="اسم المجموعة" data-en-hint="Group name"></label>
+        <label><span class="hidden-text" data-ar="لهجة المجموعة" data-en="Group's dialect"></span><select id="group-accent"></select></label>
+        <button id="group-add" data-ar="تعيين" data-en="Set"></button>
+      </form>
+
+      <div class="actions end">
+        <button type="button" class="primary" data-go="review" data-ar="التالي: الترجمة والمراجعة" data-en="Next: translate and review"></button>
+        <button type="button" id="reload-accents" data-ar="إعادة تحميل ملفات اللهجات" data-en="Reload dialect files"></button>
+        <bdi id="accent-folder" class="path" dir="ltr"></bdi>
+      </div>
+    </section>
+
+    <section id="page-review" class="page" hidden>
+      <header>
+        <h1 tabindex="-1" data-ar="الترجمة والمراجعة" data-en="Translate and review"></h1>
+        <div id="run-bar" class="actions">
+          <span id="saved" class="quiet"></span>
+          <button type="button" id="export-lines" data-ar="حفظ الملف المترجم…" data-en="Save the translated file…"></button>
+          <button type="button" id="check" data-idle data-ar="فحص الترجمات التالفة" data-en="Find damaged translations"></button>
+          <button type="button" id="review-next" data-go="pack" data-ar="التالي: الحزمة" data-en="Next: pack"></button>
+          <button type="button" id="redo" data-idle></button>
+          <button type="button" id="stop"></button>
+          <button type="button" id="pause"></button>
+          <button type="button" id="translate" class="primary" data-idle></button>
+        </div>
+      </header>
+      <div id="review-empty" class="empty">
+        <p data-ar="لا توجد سطور بعد. استخرج نصوص اللعبة أولاً، ثم ارجع إلى هنا." data-en="There are no lines yet. Extract the game's text first, then come back."></p>
+        <button type="button" class="primary" data-go="text" data-ar="استخراج النصوص" data-en="Extract the text"></button>
+      </div>
+      <div id="review-body">
+        <div id="meter" aria-hidden="true"><i class="passed"></i><i class="review"></i><i class="failed"></i><i class="rest"></i></div>
+        <div id="report" hidden>
+          <p id="report-text"></p>
+          <button type="button" id="answer"></button>
+          <button type="button" id="report-close" data-ar="إغلاق" data-en="Dismiss"></button>
+        </div>
+        <div id="tools">
+          <div id="filters" role="group" data-ar-label="عرض السطور" data-en-label="Show lines"></div>
+          <input id="search" type="search" dir="auto" data-ar-hint="بحث في النص أو المفتاح أو الملف" data-en-hint="Search text, key or file" data-ar-label="بحث" data-en-label="Search">
+          <button type="button" id="select-all" data-idle></button>
+          <button type="button" id="select-none" data-idle data-ar="إلغاء التحديد" data-en="Deselect"></button>
+        </div>
+        <details id="log"><summary data-ar="سجل العمل" data-en="Work log"></summary><pre dir="ltr" tabindex="0"></pre></details>
+        <div id="lines"></div>
+        <div id="line-tools" role="group" data-ar-label="السطر الحالي" data-en-label="Current line">
+          <label><span data-ar="الشخصية" data-en="Character"></span><input id="line-character" dir="auto" list="character-names" autocomplete="off"></label>
+          <label><span data-ar="اللهجة" data-en="Dialect"></span><select id="line-accent"></select></label>
+          <bdi id="line-file" class="path" dir="ltr"></bdi>
+        </div>
+        <div id="pager">
+          <button type="button" id="page-back" data-ar="السابق" data-en="Previous"></button>
+          <label><span data-ar="صفحة" data-en="Page"></span><input id="page-number" type="number" min="1" dir="ltr"><span id="page-count"></span></label>
+          <button type="button" id="page-next" data-ar="التالي" data-en="Next"></button>
+          <span id="keys" class="quiet"></span>
+        </div>
+      </div>
+    </section>
+
+    <section id="page-pack" class="page" hidden>
+      <h1 tabindex="-1" data-ar="الحزمة" data-en="Pack"></h1>
+      <div id="pack-empty" class="empty">
+        <p data-ar="اختر لعبة أولاً لتبني لها حزمة ترجمة." data-en="Choose a game first to build a translation pack for it."></p>
+        <button type="button" class="primary" data-go="game" data-ar="اختيار لعبة" data-en="Choose a game"></button>
+      </div>
+      <form id="pack-form">
+        <h2 id="content-title" data-ar="ما الذي يدخل الحزمة؟" data-en="What goes into the pack?"></h2>
+        <div role="radiogroup" aria-labelledby="content-title">
+          <label class="choice"><input type="radio" name="source" value="project"><span><b data-ar="السطور المترجمة في هذا المشروع" data-en="Translated lines from this project"></b><small id="pack-lines"></small></span></label>
+          <label class="choice"><input type="radio" name="source" value="files"><span><b data-ar="ملفات لعبة مترجمة جاهزة" data-en="Finished translated game files"></b><small data-ar="لألعاب عُدّلت ملفاتها خارج البرنامج. الحزمة تحتوي على الفروق فقط." data-en="For games patched outside this app. The pack holds only the differences."></small></span></label>
+        </div>
+        <div id="pack-files">
+          <div class="actions">
+            <button type="button" id="choose-files" data-idle data-ar="اختيار الملفات المترجمة…" data-en="Choose the translated files…"></button>
+            <button type="button" id="choose-originals" data-idle data-ar="مجلد الملفات الأصلية…" data-en="Originals folder…"></button>
+          </div>
+          <p class="quiet" data-ar="مجلد الملفات الأصلية مطلوب فقط إذا كانت اللعبة المثبتة مترجمة بالفعل." data-en="The originals folder is needed only when the installed game is already translated."></p>
+          <ul id="file-list" class="paths" dir="ltr"></ul>
+        </div>
+
+        <h2 data-ar="بيانات الحزمة" data-en="Pack details"></h2>
+        <div class="fields">
+          <label class="wide"><span data-ar="اسم اللعبة" data-en="Game name"></span><input name="title" dir="auto" autocomplete="off"><small data-ar="برنامج التثبيت يتعرف على اللعبة بهذا الاسم." data-en="The installer finds the game by this name."></small></label>
+          <label><span data-ar="لغة الترجمة" data-en="Translation language"></span><input name="locale" dir="ltr" autocomplete="off"></label>
+          <label><span data-ar="الإصدار" data-en="Release"></span><input name="release" dir="ltr" autocomplete="off"></label>
+        </div>
+
+        <div id="install-options">
+          <h2 data-ar="كيف تظهر داخل اللعبة؟" data-en="How it appears in the game"></h2>
+          <div class="fields">
+            <label class="wide"><span data-ar="مكان الترجمة" data-en="Install as"></span><select name="target_lang"></select><small id="slot-note"></small></label>
+          </div>
+          <label class="check"><input type="checkbox" name="shape"><span><b data-ar="وصل الحروف العربية وعكس اتجاهها" data-en="Join and reverse Arabic letters"></b><small data-ar="فعّله فقط إذا كانت اللعبة تعرض العربية بحروف منفصلة أو معكوسة." data-en="Only for games that show Arabic with separate or reversed letters."></small></span></label>
+          <label id="width-field"><span data-ar="أقصى عدد حروف في السطر" data-en="Longest line, in letters"></span><input type="number" name="shape_width" min="10" max="200" dir="ltr"></label>
+          <label id="font-field" class="check"><input type="checkbox" name="replace_font"><span><b data-ar="استبدال خطوط اللعبة بخط عربي (أميري)" data-en="Replace the game's fonts with an Arabic font (Amiri)"></b><small data-ar="للألعاب التي لا يحتوي خطها على حروف عربية." data-en="For games whose font has no Arabic letters."></small></span></label>
+        </div>
+
+        <h2 data-ar="الحفظ والنشر" data-en="Save and publish"></h2>
+        <div class="actions">
+          <button type="button" id="save-pack" class="primary" data-ar="حفظ كملف ZIP…" data-en="Save as ZIP…"></button>
+          <span id="pack-blocked" class="quiet"></span>
+        </div>
+        <details id="upload">
+          <summary data-ar="رفع إلى قاعدة بيانات الترجمات" data-en="Upload to the translation database"></summary>
+          <div class="fields">
+            <label class="wide"><span data-ar="العنوان" data-en="Address"></span><input id="catalog-url" dir="ltr" spellcheck="false"></label>
+            <label class="wide"><span data-ar="رمز النشر" data-en="Publish token"></span><input id="catalog-token" type="password" dir="ltr" autocomplete="off"><small id="token-note"></small></label>
+          </div>
+          <button type="button" id="upload-pack" data-ar="رفع الحزمة" data-en="Upload the pack"></button>
+        </details>
+      </form>
+    </section>
+
+    <section id="page-model" class="page" hidden>
+      <h1 tabindex="-1" data-ar="نموذج الترجمة" data-en="Translation model"></h1>
+      <p class="lead" data-ar="برنامج LM Studio على جهازك يعمل بدون مفتاح. وأي خدمة متوافقة مع OpenAI، مثل OpenRouter، تعمل بمفتاحك." data-en="LM Studio on this PC works without a key. Any OpenAI-compatible service, such as OpenRouter, works with your own key."></p>
+      <div class="fields">
+        <label class="wide"><span data-ar="عنوان الخادم" data-en="Server address"></span><input id="model-url" dir="ltr" spellcheck="false"></label>
+        <form id="key-form" class="wide">
+          <label><span data-ar="مفتاح API" data-en="API key"></span><input id="model-key" type="password" dir="ltr" autocomplete="off"><small id="key-note"></small></label>
+          <button id="key-save" data-ar="حفظ المفتاح" data-en="Save the key"></button>
+          <button type="button" id="key-delete" data-ar="حذف المفتاح المحفوظ" data-en="Delete the saved key"></button>
+        </form>
+        <label class="wide"><span data-ar="اسم النموذج" data-en="Model name"></span><input id="model" dir="ltr" spellcheck="false"></label>
+      </div>
+      <div class="actions"><button type="button" id="find-models" class="primary" data-idle data-ar="البحث عن النماذج" data-en="Find models"></button></div>
+      <div id="models" role="radiogroup" data-ar-label="النماذج المتاحة" data-en-label="Available models"></div>
+    </section>
+
+    <section id="page-file" class="page" hidden>
+      <h1 tabindex="-1" data-ar="ترجمة ملف واحد" data-en="Translate a single file"></h1>
+      <p class="lead" data-ar="لملف نصوص منفصل بدون لعبة. ملفات JSON تُترجم سطراً بسطر، وملفات CSV وPO تُعدّل هنا كنص." data-en="For a loose text file without a game. JSON files are translated line by line; CSV and PO files are edited here as text."></p>
+      <div class="actions">
+        <button type="button" id="open-file" class="primary" data-idle data-ar="فتح ملف…" data-en="Open a file…"></button>
+        <button type="button" id="analyze-file" data-ar="ترجمة سطوره" data-en="Translate its lines"></button>
+        <button type="button" id="export-file" data-ar="حفظ نسخة…" data-en="Save a copy…"></button>
+      </div>
+      <bdi id="file-path" class="path" dir="ltr"></bdi>
+      <textarea id="file-text" dir="auto" spellcheck="false" data-ar-label="محتوى الملف" data-en-label="File contents"></textarea>
+    </section>
+
+    <div id="message" role="status"></div>
+  </main>
+
+  <datalist id="character-names"></datalist>
+  <dialog id="ask" aria-labelledby="ask-text">
+    <form method="dialog">
+      <p id="ask-text"></p>
+      <div class="actions"><button value="yes" id="ask-yes" class="primary"></button><button value="no" id="ask-no" autofocus></button></div>
+    </form>
+  </dialog>
+</body>
+</html>
