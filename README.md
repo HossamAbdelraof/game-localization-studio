@@ -39,6 +39,8 @@ cargo run --release -p game-language-installer
 | RPG Maker MV / MZ | ملفات `data/*.json` والخط |
 | ملفات نصية | JSON / CSV / XML / PO / INI / LANG، ومنها الجداول بعمود لكل لغة |
 
+ملفات `.pak` المضغوطة بـ Oodle (شائعة في ألعاب Unreal الحديثة) تُكتشف لكن لا تُقرأ: المدعوم zlib أو بلا ضغط.
+
 غير مدعوم: أرشيفات IoStore و Addressables بضغط LZMA، وملفات `.rpa` و `.rpyc`، وملفات Godot المترجمة `.translation`.
 
 ## قاعدة البيانات على Vercel

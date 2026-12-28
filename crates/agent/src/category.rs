@@ -57,17 +57,25 @@ impl Classifier {
             "system"
         } else if any(&place, &["mainmenu", "optionsmenu", "pausemenu", "settings", "options", "graphics", "chapterselect", "minigameselect", "messagedialog"])
             || name.starts_with("menu.")
+            || name.starts_with("main_menu")
+            || name.starts_with("opt_menu")
+            || name.starts_with("ui_button")
             // Dotted keys such as `commands.editor.fill` belong to the interface, however long the text.
             || (name.contains('.') && any(&name, &["editor.", "commands.", "screen.", "gui.", "button", "tooltip", "options."]))
         {
             "menus"
+        } else if name.starts_with("ctrl_") {
+            "controls"
         } else if any(&place, &["map zones", "map_zones", "fast travel", "location"])
+            || name.ends_with("_loc")
             || any(&name, &["location", "biome.", "area_name", "zone_name"])
             || self.places.contains(&text.to_lowercase())
         {
             "places"
         } else if sheet == "titles" || self.names.contains(&text.to_lowercase()) || (words <= 4 && !sentence && any(&name, &["speaker", "charname", "character_name", "npc_name"]))
-            || (name.starts_with("name_") && !sentence)
+            // Keys that hold a name or a title: `INV_NAME_X`, `X_NAME`, `X_TITLE`, `X_MAIN`.
+            || (!sentence && words <= 6 && (name.starts_with("name_") || name.contains("inv_name_")
+                || ["_name", "_title", "_main", "_super", "_sub"].iter().any(|s| name.ends_with(s))))
         {
             "names"
         } else if any(&place, &["keyboard", "gamepad", "controller", "input"]) {
@@ -84,6 +92,14 @@ impl Classifier {
         } else {
             "menus"
         }
+    }
+
+    /// Descriptions, journals and tablets: told by the game, not said by a speaker.
+    pub(crate) fn narration(file: &str, key: &str) -> bool {
+        let sheet = file.rsplit("::").next().unwrap_or(file).to_lowercase();
+        let key = key.to_lowercase();
+        ["quests", "journal", "lore", "tools", "inspect"].iter().any(|s| sheet.ends_with(s))
+            || any(&key, &["inv_desc", "_desc", "journal", "note_"])
     }
 
     pub fn translated_by_default(&self, file: &str, key: &str, source: &str) -> bool {
@@ -108,6 +124,8 @@ mod tests {
             ("a.assets::EN_Map Zones", "BONE", "Bonegrave", "places"),
             ("a.assets::EN_MainMenu", "PLAY", "Start Game", "menus"),
             ("a.assets::EN_AutoSaveNames", "X", "SavedBellhart", "technical"),
+            ("a.assets::EN_UI", "INV_NAME_PIECE", "Silk Spool", "names"),
+            ("a.assets::EN_UI", "CTRL_GIVE", "Give", "controls"),
             ("a.assets::EN_UI", "INV_DESC_BERRY", "Sweet fruit that grows in moist places.", "items"),
             ("g.locres", "CS_Shed::Line_1", "- Come on, May.", "dialogue"),
             ("g.locres", "UHazeGameSettings::Fps", "120 FPS", "menus"),

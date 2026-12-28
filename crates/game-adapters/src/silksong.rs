@@ -11,12 +11,18 @@ const PADDING: usize = 5;
 const SUPERSAMPLE: usize = 4;
 const RENDER_SIZE: f32 = 90.0;
 
-/// Sheets shown in narrow boxes, and how the game aligns them.
-pub(crate) fn narrow(sheet: &str) -> bool {
-    matches!(sheet, "Tools" | "Shop" | "UI" | "Quests")
-}
-pub(crate) fn align_right(sheet: &str) -> bool {
-    matches!(sheet, "Tools" | "Shop")
+/// Characters per line that fit the box showing a line, and whether that box
+/// needs right alignment (as tuned in the reference mod).
+pub(crate) fn layout_of(sheet: &str, key: &str) -> (usize, bool) {
+    let key = key.to_ascii_uppercase();
+    let shop = ["SHOP", "_ITEM_", "MERCHANT", "FORGE_", "POUCH", "CHARM"].iter().any(|m| key.contains(m));
+    if matches!(sheet, "Tools" | "UI" | "Shop") || (key.contains("_DESC") && shop) {
+        (24, true)
+    } else if matches!(sheet, "Quests" | "Lore" | "Inspect" | "Journal") || ["_DESC", "_WALL", "_INV"].iter().any(|m| key.contains(m)) {
+        (30, false)
+    } else {
+        (usize::MAX, false)
+    }
 }
 
 /// Font bundle and asset prefix of the languages that do not share English fonts.
@@ -141,8 +147,8 @@ fn atlas(font: &FontRef, bold: f32) -> Result<(Vec<u8>, BTreeMap<u32, Glyph>), S
     let mut glyphs = BTreeMap::new();
     let mut drawn: BTreeMap<GlyphId, Glyph> = BTreeMap::new();
     let (mut x, mut y, mut shelf) = (1, 1, 0);
-    // Joined forms, plain letters (the same glyphs), digits and punctuation.
-    let codes = [0xFE80..=0xFEFC, 0x20..=0x20, 0x621..=0x64A, 0x660..=0x669, 0x60C..=0x60C, 0x61B..=0x61B,
+    // Joined forms, plain letters (the same glyphs) + tanween fath `ً` (U+064B), digits and punctuation.
+    let codes = [0xFE80..=0xFEFC, 0x20..=0x20, 0x621..=0x64B, 0x660..=0x669, 0x60C..=0x60C, 0x61B..=0x61B,
         0x61F..=0x61F, 0xAB..=0xAB, 0xBB..=0xBB, 0x2013..=0x2014, 0x2026..=0x2026];
     for code in codes.into_iter().flatten() {
         let Some(id) = char::from_u32(code).map(|c| font.glyph_id(c)).filter(|id| id.0 != 0) else { continue };

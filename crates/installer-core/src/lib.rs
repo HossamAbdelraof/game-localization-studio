@@ -1,96 +1,12 @@
-//! Installer safety contracts. Platform-specific detection and file I/O live
-//! behind adapters so backup policy can be tested without touching game files.
+//! Installs translation packs into a game folder and puts the originals back.
 use game_translation_pack::{PackFile, PackManifest, read_pack, sha256_hex as hash};
+pub use game_translation_pack::BACKUP_FOLDER;
 use std::{
     collections::BTreeMap,
     fs,
+    io::Write,
     path::{Component, Path, PathBuf},
 };
-
-pub const BACKUP_FOLDER: &str = ".game-translation-lab-backup";
-
-pub fn validate_install_pack(manifest: &PackManifest) -> Result<(), String> {
-    if manifest.schema_version != 1 {
-        return Err(format!(
-            "unsupported pack schema version: {}",
-            manifest.schema_version
-        ));
-    }
-    manifest.validate_paths()
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FileState {
-    pub current_sha256: String,
-    pub original_sha256: Option<String>,
-    pub translated_sha256: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum BackupDecision {
-    CreateOriginalBackup,
-    ReuseVerifiedOriginal,
-    RefuseTranslatedFile,
-    RefuseUnknownState,
-}
-
-pub fn backup_decision(state: &FileState) -> BackupDecision {
-    if state.translated_sha256.as_deref() == Some(state.current_sha256.as_str()) {
-        return BackupDecision::RefuseTranslatedFile;
-    }
-    if let Some(original) = state.original_sha256.as_deref() {
-        return if original == state.current_sha256 {
-            BackupDecision::ReuseVerifiedOriginal
-        } else {
-            BackupDecision::RefuseUnknownState
-        };
-    }
-    BackupDecision::CreateOriginalBackup
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DetectedLanguageFile {
-    pub relative_path: PathBuf,
-    pub kind: LanguageFileKind,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LanguageFileKind { Json, Csv, Po, Mo, Xml, Ini, OtherText }
-
-/// Detect common game language files without following symlinks or scanning backups.
-pub fn detect_language_files(game_root: &Path) -> Result<Vec<DetectedLanguageFile>, String> {
-    if !game_root.is_dir() { return Err("game folder does not exist".into()); }
-    let mut stack = vec![game_root.to_path_buf()];
-    let mut found = Vec::new();
-    while let Some(dir) = stack.pop() {
-        for item in fs::read_dir(dir).map_err(|e| e.to_string())? {
-            let item = item.map_err(|e| e.to_string())?;
-            let ty = item.file_type().map_err(|e| e.to_string())?;
-            if ty.is_symlink() { continue; }
-            let path = item.path();
-            if ty.is_dir() {
-                let name = item.file_name().to_string_lossy().to_ascii_lowercase();
-                if matches!(name.as_str(), ".game-translation-lab-backup" | "backup" | "backups") { continue; }
-                stack.push(path);
-                continue;
-            }
-            if found.len() >= 5_000 { return Ok(found); }
-            let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
-            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_ascii_lowercase();
-            let kind = match ext.as_str() {
-                "json" => LanguageFileKind::Json, "csv" => LanguageFileKind::Csv,
-                "po" => LanguageFileKind::Po, "mo" => LanguageFileKind::Mo,
-                "xml" => LanguageFileKind::Xml, "ini" => LanguageFileKind::Ini,
-                "txt" if name.contains("lang") || name.contains("local") || name.contains("dialog") => LanguageFileKind::OtherText,
-                _ => continue,
-            };
-            let relative_path = path.strip_prefix(game_root).map_err(|e| e.to_string())?.to_path_buf();
-            found.push(DetectedLanguageFile { relative_path, kind });
-        }
-    }
-    found.sort_by(|a,b| a.relative_path.cmp(&b.relative_path));
-    Ok(found)
-}
 
 pub fn read_archive_manifest(archive_path: &Path) -> Result<PackManifest, String> {
     let raw = fs::read(archive_path).map_err(|e| e.to_string())?;
@@ -98,73 +14,51 @@ pub fn read_archive_manifest(archive_path: &Path) -> Result<PackManifest, String
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct InstalledPackStatus { pub locale: String, pub release: String, pub pack_sha256: String, pub installed_files: usize }
+pub struct InstalledPackStatus {
+    pub locale: String,
+    pub release: String,
+    pub pack_sha256: String,
+    pub installed_files: usize,
+    /// The install was interrupted, or the game's files no longer match it
+    /// (a game update or "verify files"), so it has to be installed again.
+    pub broken: bool,
+}
 
-pub fn installed_status(backup_root: &Path) -> Result<Vec<InstalledPackStatus>, String> {
+/// Hashes every installed file, so call it from a worker thread.
+pub fn installed_status(game_root: &Path, backup_root: &Path) -> Result<Vec<InstalledPackStatus>, String> {
     let journal = load_journal(backup_root)?;
-    let mut groups: BTreeMap<(&str, &str, &str), usize> = BTreeMap::new();
-    for record in journal.files.values().filter(|record| record.installed) {
-        *groups.entry((&record.locale, &record.release, &record.pack_sha256)).or_default() += 1;
+    let mut groups: BTreeMap<(&str, &str, &str), (usize, bool)> = BTreeMap::new();
+    for (key, record) in journal.files.iter().filter(|(_, record)| record.installed) {
+        let target = game_root.join(safe_relative(key)?);
+        let group = groups
+            .entry((&record.locale, &record.release, &record.pack_sha256))
+            .or_insert((0, journal.incomplete));
+        group.0 += 1;
+        // A file that is locked right now is not evidence of a change.
+        if let Ok(current) = read_optional(&target) {
+            group.1 |= current.as_deref().map(hash).as_ref() != Some(&record.installed_sha256);
+        }
     }
-    Ok(groups.into_iter().map(|((locale, release, pack_sha256), installed_files)| InstalledPackStatus {
-        locale: locale.into(), release: release.into(), pack_sha256: pack_sha256.into(), installed_files,
+    Ok(groups.into_iter().map(|((locale, release, pack_sha256), (installed_files, broken))| InstalledPackStatus {
+        locale: locale.into(), release: release.into(), pack_sha256: pack_sha256.into(), installed_files, broken,
     }).collect())
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FontOverridePlan { pub font_relative_path: PathBuf, pub config_relative_path: PathBuf, pub config_bytes: Vec<u8> }
-
-#[derive(Clone, Debug)]
-pub struct JsonFontConfigAdapter {
-    pub game_id: String,
-    pub config_relative_path: PathBuf,
-    pub json_pointer: String,
-    pub font_relative_path: PathBuf,
-}
-
-impl FontOverrideAdapter for JsonFontConfigAdapter {
-    fn game_id(&self) -> &str { &self.game_id }
-    fn can_apply(&self, game_root: &Path) -> bool {
-        if validate_relative(&self.config_relative_path).is_err() || validate_relative(&self.font_relative_path).is_err() || !self.json_pointer.starts_with('/') { return false; }
-        let Ok(raw) = fs::read(game_root.join(&self.config_relative_path)) else { return false };
-        let Ok(value) = serde_json::from_slice::<serde_json::Value>(&raw) else { return false };
-        value.pointer(&self.json_pointer).is_some()
-    }
-    fn plan(&self, game_root: &Path, font_file: &Path) -> Result<FontOverridePlan, String> {
-        if !self.can_apply(game_root) { return Err("game font config or JSON Pointer is not supported".into()); }
-        let ext = font_file.extension().and_then(|v| v.to_str()).unwrap_or_default().to_ascii_lowercase();
-        if !matches!(ext.as_str(), "ttf" | "otf") { return Err("font must be a .ttf or .otf file".into()); }
-        let raw = fs::read(game_root.join(&self.config_relative_path)).map_err(|e| e.to_string())?;
-        let mut value: serde_json::Value = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
-        let slot = value.pointer_mut(&self.json_pointer).ok_or("font JSON Pointer does not exist")?;
-        if !slot.is_string() { return Err("font JSON Pointer must reference a string setting".into()); }
-        *slot = serde_json::Value::String(self.font_relative_path.to_string_lossy().replace('\\', "/"));
-        Ok(FontOverridePlan { font_relative_path: self.font_relative_path.clone(), config_relative_path: self.config_relative_path.clone(), config_bytes: serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())? })
-    }
-}
-
-pub trait FontOverrideAdapter {
-    fn game_id(&self) -> &str;
-    fn can_apply(&self, game_root: &Path) -> bool;
-    fn plan(&self, game_root: &Path, font_file: &Path) -> Result<FontOverridePlan, String>;
-}
-
-pub fn validate_font_plan(plan: &FontOverridePlan) -> Result<(), String> {
-    for path in [&plan.font_relative_path, &plan.config_relative_path] {
-        validate_relative(path)?;
-    }
-    if plan.config_bytes.is_empty() { return Err("font adapter returned an empty config".into()); }
-    Ok(())
-}
-
-fn validate_relative(path: &Path) -> Result<(), String> {
-    if path.as_os_str().is_empty() || path.components().any(|c| !matches!(c, Component::Normal(_))) { return Err(format!("unsafe target path: {}", path.display())); }
-    Ok(())
+/// Move a damaged install record and its backups out of the way, so the game can
+/// be installed again. Nothing is deleted.
+pub fn set_aside_backups(game_root: &Path) -> Result<PathBuf, String> {
+    let time = std::time::UNIX_EPOCH.elapsed().map_err(|e| e.to_string())?.as_secs();
+    let aside = game_root.join(format!("{BACKUP_FOLDER}.damaged-{time}"));
+    fs::rename(game_root.join(BACKUP_FOLDER), &aside).map_err(|e| format!("{}: {e}", aside.display()))?;
+    Ok(aside)
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Default)]
 struct Journal {
     files: BTreeMap<String, JournalFile>,
+    /// Set while files are being written, so an interrupted install is noticed.
+    #[serde(default)]
+    incomplete: bool,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 struct JournalFile {
@@ -201,7 +95,10 @@ fn replace_file(target: &Path, bytes: &[u8]) -> Result<(), String> {
     let mut name = target.file_name().unwrap_or_default().to_os_string();
     name.push(".gtl-staged");
     let staged = target.with_file_name(name);
-    let written = fs::write(&staged, bytes).and_then(|()| fs::rename(&staged, target));
+    // Synced before the rename, so a power cut cannot leave an empty file.
+    let written = fs::File::create(&staged)
+        .and_then(|mut file| file.write_all(bytes).and_then(|()| file.sync_all()))
+        .and_then(|()| fs::rename(&staged, target));
     if written.is_err() { let _ = fs::remove_file(&staged); }
     written.map_err(describe)
 }
@@ -224,7 +121,9 @@ fn verified_original(
     let current = read_optional(target)?;
     let current_hash = current.as_deref().map(hash).unwrap_or_default();
     let Some(record) = record else {
-        if backup.exists() {
+        // A backup equal to the file is left over from an install that stopped
+        // before recording it; the file was never touched.
+        if backup.exists() && read_optional(backup)? != current {
             return Err(format!("backup exists without journal; refusing to guess original: {}", item.path));
         }
         return Ok(current);
@@ -273,6 +172,7 @@ pub fn install_pack(archive: &[u8], game_root: &Path, backup_root: &Path) -> Res
         .filter(|(key, record)| record.installed && !staged.iter().any(|(new, ..)| new == *key))
         .map(|(key, _)| key.clone()).collect();
     restore_files(game_root, backup_root, &mut journal, &stale)?;
+    journal.incomplete = true;
     let result = staged.iter().try_for_each(|(key, relative, original, bytes)| {
         if let Some(original) = original { replace_file(&backup_root.join(relative), original)?; }
         // Recorded before the swap: a crash in between still knows the original.
@@ -286,24 +186,41 @@ pub fn install_pack(archive: &[u8], game_root: &Path, backup_root: &Path) -> Res
         });
         save_journal(backup_root, &journal)?;
         replace_file(&game_root.join(relative), bytes)
+    }).and_then(|()| {
+        journal.incomplete = false;
+        save_journal(backup_root, &journal)
     });
     if let Err(error) = result {
         return Err(match restore_originals(game_root, backup_root) {
-            Ok(_) => format!("{error} (original files were restored)"),
+            Ok(done) if done.skipped.is_empty() => format!("{error} (original files were restored)"),
+            Ok(done) => format!("{error} (originals restored; changed files left as they are: {})", done.skipped.join(", ")),
             Err(restore) => format!("{error}; restoring the originals also failed: {restore}"),
         });
     }
     Ok(staged.len())
 }
 
-pub fn restore_originals(game_root: &Path, backup_root: &Path) -> Result<usize, String> {
-    let mut journal = load_journal(backup_root)?;
-    let keys: Vec<String> = journal.files.iter().filter(|(_, r)| r.installed).map(|(k, _)| k.clone()).collect();
-    restore_files(game_root, backup_root, &mut journal, &keys)?;
-    Ok(keys.len())
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Restored {
+    pub restored: usize,
+    /// Changed since the install (usually by a game update) and left untouched.
+    pub skipped: Vec<String>,
 }
 
-fn restore_files(game_root: &Path, backup_root: &Path, journal: &mut Journal, keys: &[String]) -> Result<(), String> {
+pub fn restore_originals(game_root: &Path, backup_root: &Path) -> Result<Restored, String> {
+    let mut journal = load_journal(backup_root)?;
+    let keys: Vec<String> = journal.files.iter().filter(|(_, r)| r.installed).map(|(k, _)| k.clone()).collect();
+    let skipped = restore_files(game_root, backup_root, &mut journal, &keys)?;
+    if journal.incomplete {
+        journal.incomplete = false;
+        save_journal(backup_root, &journal)?;
+    }
+    Ok(Restored { restored: keys.len() - skipped.len(), skipped })
+}
+
+/// Returns the files it left alone because something else has changed them.
+fn restore_files(game_root: &Path, backup_root: &Path, journal: &mut Journal, keys: &[String]) -> Result<Vec<String>, String> {
+    let mut skipped = Vec::new();
     for key in keys {
         let Some(record) = journal.files.get_mut(key) else { continue };
         let relative = safe_relative(key)?;
@@ -311,9 +228,8 @@ fn restore_files(game_root: &Path, backup_root: &Path, journal: &mut Journal, ke
         let current = read_optional(&target)?.as_deref().map(hash).unwrap_or_default();
         if current != record.original_sha256 {
             if !current.is_empty() && current != record.installed_sha256 {
-                return Err(format!("current file changed since install; refusing restore: {key}"));
-            }
-            if record.original_sha256.is_empty() {
+                skipped.push(key.clone());
+            } else if record.original_sha256.is_empty() {
                 fs::remove_file(&target).map_err(|e| format!("{key}: {e}"))?;
             } else {
                 let original = read_optional(&backup_root.join(&relative))?
@@ -327,7 +243,7 @@ fn restore_files(game_root: &Path, backup_root: &Path, journal: &mut Journal, ke
         record.installed = false;
         save_journal(backup_root, journal)?;
     }
-    Ok(())
+    Ok(skipped)
 }
 
 fn safe_relative(value: &str) -> Result<PathBuf, String> {
@@ -367,44 +283,6 @@ mod tests {
     }
 
     #[test]
-    fn never_backs_up_a_known_translation() {
-        let state = FileState {
-            current_sha256: "translated".into(),
-            original_sha256: Some("original".into()),
-            translated_sha256: Some("translated".into()),
-        };
-        assert_eq!(
-            backup_decision(&state),
-            BackupDecision::RefuseTranslatedFile
-        );
-    }
-    #[test]
-    fn reuses_only_a_verified_original() {
-        let state = FileState {
-            current_sha256: "original".into(),
-            original_sha256: Some("original".into()),
-            translated_sha256: None,
-        };
-        assert_eq!(
-            backup_decision(&state),
-            BackupDecision::ReuseVerifiedOriginal
-        );
-    }
-
-    #[test]
-    fn detects_language_files_and_skips_backup_tree() {
-        let root = temp_dir("detect");
-        fs::create_dir_all(root.join("Localization")).unwrap();
-        fs::create_dir_all(root.join(".game-translation-lab-backup")).unwrap();
-        fs::write(root.join("Localization/en.json"), "{}").unwrap();
-        fs::write(root.join(".game-translation-lab-backup/old.json"), "{}").unwrap();
-        let found = detect_language_files(&root).unwrap();
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].relative_path, PathBuf::from("Localization/en.json"));
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
     fn install_reinstall_and_restore_keep_only_verified_original() {
         let root = temp_dir("roundtrip");
         let game = root.join("game"); let backup = game.join(".game-translation-lab-backup");
@@ -417,10 +295,10 @@ mod tests {
         let second = root.join("second.zip"); write_pack(&second, b"arabic translation v2", "2.0");
         assert_eq!(install_archive(&second, &game, &backup).unwrap(), 1);
         assert_eq!(fs::read(&backup.join("Localization/ar.json")).unwrap(), b"original language");
-        assert_eq!(installed_status(&backup).unwrap()[0].release, "2.0");
-        assert_eq!(restore_originals(&game, &backup).unwrap(), 1);
+        assert_eq!(installed_status(&game, &backup).unwrap()[0].release, "2.0");
+        assert_eq!(restore_originals(&game, &backup).unwrap().restored, 1);
         assert_eq!(fs::read(&target).unwrap(), b"original language");
-        assert!(installed_status(&backup).unwrap().is_empty());
+        assert!(installed_status(&game, &backup).unwrap().is_empty());
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -453,7 +331,7 @@ mod tests {
         let v2 = pack("2", &[("data/a.bin", Some(b"game v1"), b"arabic v2")]);
         install_pack(&v2, &game, &backup).unwrap();
         assert_eq!((read("data/a.bin"), read("mods/ar.pak")), (Some(b"arabic v2".to_vec()), None));
-        assert_eq!(installed_status(&backup).unwrap()[0].pack_sha256, hash(&v2));
+        assert_eq!(installed_status(&game, &backup).unwrap()[0].pack_sha256, hash(&v2));
 
         // The store updates the game: the old pack is refused, the new one works.
         fs::write(game.join("data/a.bin"), b"game v2").unwrap();
@@ -461,9 +339,9 @@ mod tests {
         assert_eq!(read("data/a.bin").unwrap(), b"game v2");
         let v3 = pack("3", &[("data/a.bin", Some(b"game v2"), b"arabic v3")]);
         install_pack(&v3, &game, &backup).unwrap();
-        assert_eq!(restore_originals(&game, &backup).unwrap(), 1);
+        assert_eq!(restore_originals(&game, &backup).unwrap().restored, 1);
         assert_eq!(read("data/a.bin").unwrap(), b"game v2");
-        assert_eq!(restore_originals(&game, &backup).unwrap(), 0);
+        assert_eq!(restore_originals(&game, &backup).unwrap().restored, 0);
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -478,15 +356,7 @@ mod tests {
         let pack = pack("1", &[("a.txt", Some(b"original"), b"translated"), ("blocked/b.txt", None, b"new")]);
         assert!(install_pack(&pack, &game, &backup).is_err());
         assert_eq!(fs::read(game.join("a.txt")).unwrap(), b"original");
-        assert!(installed_status(&backup).unwrap().is_empty());
+        assert!(installed_status(&game, &backup).unwrap().is_empty());
         fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn font_adapter_plan_rejects_unsafe_targets() {
-        let safe = FontOverridePlan { font_relative_path: PathBuf::from("Fonts/Arabic.ttf"), config_relative_path: PathBuf::from("config/font.ini"), config_bytes: b"font=Fonts/Arabic.ttf".to_vec() };
-        assert!(validate_font_plan(&safe).is_ok());
-        let unsafe_plan = FontOverridePlan { font_relative_path: PathBuf::from("../../Windows/font.ttf"), ..safe };
-        assert!(validate_font_plan(&unsafe_plan).is_err());
     }
 }

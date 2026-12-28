@@ -16,6 +16,9 @@ use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 /// exhaust memory.
 const MAX_UNPACKED_BYTES: u64 = 1 << 30;
 
+/// Folder inside a game where the installer keeps the originals.
+pub const BACKUP_FOLDER: &str = ".game-translation-lab-backup";
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PackManifest {
     pub schema_version: u32,
@@ -89,19 +92,31 @@ impl PackManifest {
         let mut seen = BTreeSet::new();
         for file in &self.files {
             let path = file.path.replace('\\', "/");
+            // Windows drops trailing dots and spaces, so such a part names
+            // another file than it says; this also covers `.` and `..`.
             let unsafe_part = |part: &str| {
-                part == ".." || part == "." || part.is_empty() || part.contains(':')
+                part.is_empty()
+                    || part.ends_with(['.', ' '])
+                    || part.contains(':')
+                    || part.to_ascii_lowercase().starts_with(BACKUP_FOLDER)
             };
-            if path == "manifest.json" || path.split('/').any(unsafe_part) {
+            if path.eq_ignore_ascii_case("manifest.json") || path.split('/').any(unsafe_part) {
                 return Err(format!("unsafe pack path: {}", file.path));
             }
-            // Trailing dots and spaces are dropped by Windows, hiding the real extension.
-            let lower = path.trim_end_matches(['.', ' ']).to_lowercase();
+            let lower = path.to_lowercase();
             let extension = lower.rsplit(['.', '/']).next().unwrap_or_default();
+            // Ren'Py scripts are Python: only the two the Lab writes may travel.
+            let lab_script = matches!(
+                lower.split('/').collect::<Vec<_>>()[..],
+                ["game", "tl", _, "lab_strings.rpy" | "lab_setup.rpy"]
+            );
             if matches!(
                 extension,
-                "exe" | "dll" | "com" | "bat" | "cmd" | "ps1" | "vbs" | "js" | "msi" | "scr" | "sys" | "lnk" | "asi"
-            ) {
+                "exe" | "dll" | "com" | "bat" | "cmd" | "ps1" | "vbs" | "vbe" | "js" | "jse" | "wsf" | "hta"
+                    | "msi" | "msp" | "reg" | "scr" | "sys" | "ocx" | "cpl" | "lnk" | "asi" | "jar" | "py"
+                    | "pyc" | "pyd" | "rpyc" | "rpa"
+            ) || (extension == "rpy" && !lab_script)
+            {
                 return Err(format!("packs may not contain executables: {}", file.path));
             }
             if !seen.insert(lower) {
@@ -167,6 +182,7 @@ pub fn build_pack(info: &PackInfo, files: &[OutputFile]) -> Result<Vec<u8>, Stri
     if files.is_empty() {
         return Err("no translated files to pack".into());
     }
+    check_size(files.iter().map(|f| f.bytes.len() as u64))?;
     files.sort_by(|a, b| a.path.cmp(&b.path));
     let mut entries = Vec::new();
     for file in files {
@@ -223,6 +239,13 @@ pub fn build_pack(info: &PackInfo, files: &[OutputFile]) -> Result<Vec<u8>, Stri
     Ok(zip.finish().map_err(|e| e.to_string())?.into_inner())
 }
 
+fn check_size(mut sizes: impl Iterator<Item = u64>) -> Result<(), String> {
+    match sizes.try_fold(0u64, u64::checked_add) {
+        Some(total) if total <= MAX_UNPACKED_BYTES => Ok(()),
+        _ => Err("pack is too large: its files add up to more than 1 GiB".into()),
+    }
+}
+
 /// Open a pack and verify every entry against the manifest.
 pub fn read_pack(archive: &[u8]) -> Result<(PackManifest, Vec<Vec<u8>>), String> {
     let mut zip = ZipArchive::new(Cursor::new(archive)).map_err(|e| e.to_string())?;
@@ -233,13 +256,9 @@ pub fn read_pack(archive: &[u8]) -> Result<(PackManifest, Vec<Vec<u8>>), String>
         .read_to_end(&mut raw)
         .map_err(|e| e.to_string())?;
     let manifest = parse_manifest(&raw)?;
-    let total = manifest
-        .files
-        .iter()
-        .try_fold(0u64, |sum, file| sum.checked_add(file.size));
-    if total.is_none_or(|total| total > MAX_UNPACKED_BYTES) {
-        return Err("pack is too large".into());
-    }
+    // Both what is unpacked and what the patches expand to.
+    check_size(manifest.files.iter().map(|f| f.size))?;
+    check_size(manifest.files.iter().map(|f| f.patch.as_ref().map_or(f.size, |p| p.result_size)))?;
     let mut entries = Vec::new();
     for item in &manifest.files {
         let entry = zip

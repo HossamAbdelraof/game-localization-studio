@@ -1,6 +1,6 @@
 //! Rules every translated line has to pass.
 use crate::Character;
-use game_translation_lab_core::{Gender, TranslationEntry, validate_translation};
+use game_translation_lab_core::{AccentProfile, Gender, TranslationEntry, validate_translation};
 use regex::Regex;
 use std::{collections::HashSet, sync::LazyLock};
 
@@ -9,7 +9,7 @@ macro_rules! pattern {
         static $name: LazyLock<Regex> = LazyLock::new(|| Regex::new($text).unwrap());
     };
 }
-pattern!(TOKENS, r"</?[A-Za-z][^<>]*>|\{[^{}]*\}|%[-+#0 ]*\d*(\.\d+)?[a-zA-Z]|\\[A-Za-z]+\[[^\]]*\]|\[[^\[\]]*\]");
+pattern!(TOKENS, r"</?[A-Za-z][^<>]*>|\{[^{}]*\}|%[-+#0]*\d*(\.\d+)?[a-zA-Z]|\\[A-Za-z]+\[[^\]]*\]|\\[A-Za-z.|!<>^{}$\\]|\[[^\[\]]*\]");
 pattern!(CC, r"(?m)^\s*CC\s*:");
 pattern!(NO_CC, r"(?m)^\s*NO_CC\s*:");
 pattern!(NUMBERING, r"(?m)^\s*\d+\s*\||<<<\s*\d+\s*>>>");
@@ -87,9 +87,41 @@ pub(crate) fn issues(source: &str, text: &str, speaker: Option<&Character>, name
     if speakers(source) >= 2 && speakers(text) < 2 {
         found.push("MISSING_SPEAKER".into());
     }
-    let known = speaker.filter(|s| (s.confirmed || s.source != "text") && speakers(source) < 2);
+    let known = speaker.filter(|s| (s.confirmed || s.source != "text") && speakers(source) < 2 && !source.contains("<hpage"));
     if known.is_some_and(|s| wrong_gender(&bare_text, s)) {
         found.push("GENDER".into());
+    }
+    found
+}
+
+/// Arabic words, also tried without an attached "and/so/with".
+fn has_word<'a>(text: &str, list: impl Iterator<Item = &'a str> + Clone) -> bool {
+    let listed = |w: &str| list.clone().any(|m| m == w);
+    text.split(|c: char| !c.is_alphabetic())
+        .any(|w| listed(w) || w.strip_prefix(['و', 'ف', 'ب']).is_some_and(listed))
+}
+
+/// A line that ignored its dialect, names the dialect, or speaks to a woman as to a man.
+/// `text` holds only what is said in that dialect.
+pub(crate) fn voice_issues(source: &str, text: &str, accent: Option<&AccentProfile>, female_listener: bool) -> Vec<String> {
+    let mut found = Vec::new();
+    let words = text.split_whitespace().filter(|w| ARABIC.is_match(w)).count();
+    let wrong = accent.is_some_and(|a| {
+        let missing = words >= 6 && !a.markers.is_empty() && !has_word(text, a.markers.iter().map(String::as_str));
+        missing || has_word(text, a.forbidden.iter().map(String::as_str))
+    });
+    if wrong {
+        found.push("WRONG_DIALECT".into());
+    }
+    let lower = source.to_lowercase();
+    if has_word(text, "صعيدي شامي إسكندراني خليجي مغاربي".split(' '))
+        && !["saidi", "levant", "alexandria", "gulf", "maghreb", "damascus", "syria"].iter().any(|w| lower.contains(w))
+    {
+        found.push("DIALECT_LEAK".into());
+    }
+    let addressed = ["you", "child", "spider"].iter().any(|w| lower.contains(w));
+    if female_listener && addressed && (has_word(text, ["أيها"].into_iter()) || text.contains("يا سيدي ") || text.ends_with("يا سيدي")) {
+        found.push("LISTENER_GENDER".into());
     }
     found
 }
@@ -104,6 +136,9 @@ pub(crate) fn advice(issue: &str) -> &'static str {
         "TOO_LONG" => "Keep the length close to the source.",
         "CUT_SHORT" => "Translate the whole text.",
         "MISSING_SPEAKER" => "Translate every '- ' line on its own line.",
+        "WRONG_DIALECT" => "Rewrite it in the requested dialect only, with its own words and grammar.",
+        "DIALECT_LEAK" => "Do not put the dialect's name in the line; translate the English words.",
+        "LISTENER_GENDER" => "The one spoken to is female: use feminine forms (أيتها، أنتِ، يا سيدتي).",
         "GENDER" => "Make the speaker's words about themselves agree with the speaker's gender.",
         _ => "Translate every remaining English word naturally into Arabic.",
     }
@@ -113,6 +148,8 @@ pub(crate) fn advice(issue: &str) -> &'static str {
 pub fn explain(issue: &str, english: bool) -> String {
     let (code, detail) = issue.split_once(':').unwrap_or((issue, ""));
     let (en, ar) = match code {
+        "DISCOVERY_NOT_COMMITTED" => ("the model did not finish sorting characters and dialects", "النموذج لم يكمل تصنيف الشخصيات واللهجات"),
+        "DISCOVERY_MODEL_FAILED" => ("the model failed, so only the wiki and the game's text were used", "تعذر الرد من النموذج، فاعتمدنا على الويكي ونص اللعبة فقط"),
         "EMPTY" => ("the model gave no answer for this line", "النموذج لم يرجع ترجمة لهذا السطر"),
         "PLACEHOLDERS" => ("a placeholder or tag changed", "رمز أو وسم تغيّر أو ضاع"),
         "CAPTION_PREFIX" => ("a caption prefix is missing", "بادئة CC ناقصة"),
@@ -123,6 +160,9 @@ pub fn explain(issue: &str, english: bool) -> String {
         "UNTRANSLATED" => ("it was left in English", "بقي بالإنجليزية"),
         "ENGLISH_LEFT" => ("an English word was left", "بقيت كلمة إنجليزية"),
         "MISSING_SPEAKER" => ("one speaker's line is missing", "كلام أحد المتحدثين ناقص"),
+        "WRONG_DIALECT" => ("it is not in the chosen dialect", "ليست باللهجة المختارة"),
+        "DIALECT_LEAK" => ("the dialect's name slipped into the line", "اسم اللهجة دخل في النص"),
+        "LISTENER_GENDER" => ("it speaks to a woman as to a man", "تخاطب امرأة بصيغة المذكر"),
         "GENDER" => ("the wording does not fit the speaker's gender", "الصياغة لا تناسب جنس المتحدث"),
         _ => return issue.to_owned(),
     };

@@ -5,40 +5,32 @@
 mod app;
 mod project;
 
-use game_translation_lab_core::{
-    AccentProfile, TranslationEntry, load_accent_json, validate_translation as validate_entry,
-};
+use game_translation_lab_core::{TranslationEntry, validate_translation as validate_entry};
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
 };
 
 fn app_data() -> PathBuf {
+    if let Some(dir) = std::env::var_os("GTL_DATA_DIR") {
+        let path = PathBuf::from(dir);
+        if !path.as_os_str().is_empty() {
+            return path;
+        }
+    }
     std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("GameTranslationLab")
 }
 
 fn supported_text_file(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "json" | "csv" | "po"))
+        .is_some_and(|e| game_translation_adapters::text::EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
 fn translated_output_path(source: &Path) -> PathBuf {
     let stem = source.file_stem().and_then(|s| s.to_str()).unwrap_or("translation");
     let ext = source.extension().and_then(|s| s.to_str()).unwrap_or("txt");
     source.with_file_name(format!("{stem}.translated.{ext}"))
-}
-
-fn bundled_accents() -> Vec<AccentProfile> {
-    [
-        include_bytes!("../../../accents/egyptian_cairene.json").as_slice(),
-        include_bytes!("../../../accents/alexandrian.json").as_slice(),
-        include_bytes!("../../../accents/levantine.json").as_slice(),
-        include_bytes!("../../../accents/modern_standard.json").as_slice(),
-    ]
-    .into_iter()
-    .filter_map(|raw| load_accent_json(raw).ok())
-    .collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -58,8 +50,19 @@ struct HarnessEntry {
     source: String,
     character: String,
     groups: String,
+    #[serde(default)]
+    place: String,
     accent_override: String,
     translation: String,
+    /// The user's reply to the agent's question in `note`.
+    #[serde(default)]
+    answer: String,
+    /// Translated, but to be translated again; the old text stays until then.
+    #[serde(default)]
+    redo: bool,
+    /// `character` is the agent's reading of the line, not the game's or the user's.
+    #[serde(default)]
+    inferred: bool,
     selected: bool,
     attempts: u8,
     status: EntryStatus,
@@ -74,8 +77,12 @@ impl HarnessEntry {
             source: source.into(),
             character: String::new(),
             groups: String::new(),
+            place: String::new(),
             accent_override: String::new(),
             translation: String::new(),
+            answer: String::new(),
+            redo: false,
+            inferred: false,
             selected: true,
             attempts: 0,
             status: EntryStatus::Pending,
@@ -108,6 +115,16 @@ fn validate_translation_row(
     }
 }
 
+/// A JSON field that says who speaks its neighbours, not a line of its own.
+fn is_speaker_key(name: &str) -> bool {
+    ["character", "speaker", "character_name", "speaker_name"].contains(&name.to_ascii_lowercase().as_str())
+}
+
+/// `a.b[0].speaker` is (`a.b[0]`, `speaker`).
+fn split_key(key: &str) -> (&str, &str) {
+    key.rsplit_once('.').unwrap_or(("", key))
+}
+
 fn extract_character_names(value: &serde_json::Value) -> Vec<String> {
     let mut names = BTreeSet::new();
     fn walk(value: &serde_json::Value, names: &mut BTreeSet<String>) {
@@ -115,10 +132,7 @@ fn extract_character_names(value: &serde_json::Value) -> Vec<String> {
             serde_json::Value::Object(map) => {
                 for (key, value) in map {
                     let lower = key.to_ascii_lowercase();
-                    if (lower.contains("character")
-                        || lower.contains("speaker")
-                        || lower.ends_with("_name"))
-                        && value.is_string()
+                    if is_speaker_key(&lower) && value.is_string()
                     {
                         let name = value.as_str().unwrap_or_default().trim();
                         if !name.is_empty() {
@@ -157,27 +171,6 @@ fn extract_character_names(value: &serde_json::Value) -> Vec<String> {
     names.into_iter().collect()
 }
 
-fn analyze_json_translation_map(raw: &str) -> Result<(Vec<HarnessEntry>, Vec<String>), String> {
-    let value: serde_json::Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
-    let object = value
-        .as_object()
-        .ok_or("JSON translation input must be an object of string values")?;
-    let names = extract_character_names(&value);
-    let entries: Vec<HarnessEntry> = object
-        .iter()
-        .filter_map(|(key, value)| {
-            value.as_str().map(|source| HarnessEntry {
-                character: infer_entry_character(key, source, &names),
-                ..HarnessEntry::new("", key, source)
-            })
-        })
-        .collect();
-    if entries.is_empty() {
-        return Err("no top-level JSON string entries found".into());
-    }
-    Ok((entries, names))
-}
-
 fn infer_entry_character(key: &str, source: &str, names: &[String]) -> String {
     let key_lower = key.to_lowercase();
     let source_lower = source.to_lowercase();
@@ -195,21 +188,76 @@ fn infer_entry_character(key: &str, source: &str, names: &[String]) -> String {
         .unwrap_or_default()
 }
 
-fn merge_harness_translations(raw: &str, entries: &[HarnessEntry]) -> Result<String, String> {
-    let mut value: serde_json::Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
-    let object = value
-        .as_object_mut()
-        .ok_or("JSON translation input must be an object")?;
-    for entry in entries
-        .iter()
-        .filter(|entry| entry.status == EntryStatus::Passed && !entry.translation.is_empty())
+fn single_file_ext(source: Option<&Path>, raw: &str) -> Result<String, String> {
+    if let Some(ext) = source
+        .and_then(|p| p.extension())
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .filter(|e| game_translation_adapters::text::EXTENSIONS.contains(&e.as_str()))
     {
-        let Some(target) = object.get_mut(&entry.key) else {
-            return Err(format!("translation key disappeared: {}", entry.key));
-        };
-        *target = serde_json::Value::String(entry.translation.clone());
+        return Ok(ext);
     }
-    serde_json::to_string_pretty(&value).map_err(|e| e.to_string())
+    game_translation_adapters::text::sniff(raw)
+        .map(str::to_owned)
+        .ok_or_else(|| "unsupported text format; expected JSON, CSV, PO, XML, INI, or LANG".into())
+}
+
+fn analyze_single_file(source: Option<&Path>, raw: &str) -> Result<(Vec<HarnessEntry>, Vec<String>), String> {
+    let ext = single_file_ext(source, raw)?;
+    let names = if ext == "json" {
+        serde_json::from_str::<serde_json::Value>(raw.trim_start_matches('\u{feff}'))
+            .map(|v| extract_character_names(&v))
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let mut entries = Vec::new();
+    // Speaker named by each JSON object.
+    let mut said_by = std::collections::HashMap::new();
+    game_translation_adapters::text::transform(&ext, raw.as_bytes(), &mut |key, text| {
+        let (object, field) = split_key(key);
+        if ext == "json" && is_speaker_key(field) {
+            said_by.insert(object.to_owned(), text.trim().to_owned());
+        } else if !text.trim().is_empty() {
+            entries.push(HarnessEntry {
+                character: infer_entry_character(key, text, &names),
+                ..HarnessEntry::new("", key, text)
+            });
+        }
+        None
+    })?;
+    for entry in &mut entries {
+        if let Some(name) = said_by.get(split_key(&entry.key).0).filter(|_| entry.character.is_empty()) {
+            entry.character = name.clone();
+        }
+    }
+    if entries.is_empty() {
+        return Err("no translatable lines were found in this file".into());
+    }
+    Ok((entries, names))
+}
+
+fn merge_single_file_translations(source: Option<&Path>, raw: &str, entries: &[HarnessEntry]) -> Result<String, String> {
+    let ext = single_file_ext(source, raw)?;
+    let updates: std::collections::HashMap<&str, &str> = entries
+        .iter()
+        .filter(|e| e.status == EntryStatus::Passed && !e.translation.is_empty())
+        .map(|e| (e.key.as_str(), e.translation.as_str()))
+        .collect();
+    let out = game_translation_adapters::text::transform(&ext, raw.as_bytes(), &mut |key, _| {
+        updates.get(key).map(|text| (*text).to_owned())
+    })?;
+    String::from_utf8(out).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+fn analyze_json_translation_map(raw: &str) -> Result<(Vec<HarnessEntry>, Vec<String>), String> {
+    analyze_single_file(Some(Path::new("lines.json")), raw)
+}
+
+#[cfg(test)]
+fn merge_harness_translations(raw: &str, entries: &[HarnessEntry]) -> Result<String, String> {
+    merge_single_file_translations(Some(Path::new("lines.json")), raw, entries)
 }
 
 fn main() {
@@ -267,7 +315,8 @@ mod tests {
             r#"{"character_name":"Mira","line_1":"speaker: Samir, Stop!","version":1}"#,
         )
         .unwrap();
-        assert_eq!(entries.len(), 2);
+        // "Mira" labels the speaker; it is not a line to translate.
+        assert_eq!((entries.len(), entries[0].character.as_str()), (1, "Samir"));
         assert!(names.contains(&"Mira".to_owned()));
         assert!(names.contains(&"Samir".to_owned()));
     }

@@ -219,6 +219,9 @@ impl PakReader {
             return read_at(&mut self.file, data_at, entry.uncompressed_size);
         }
         let name_of = self.methods.get(method).map(String::as_str).unwrap_or("unknown");
+        if name_of.eq_ignore_ascii_case("oodle") {
+            return Err(format!("compressed with Oodle, which is not supported (only zlib or uncompressed paks): {name}"));
+        }
         if !name_of.eq_ignore_ascii_case("zlib") {
             return Err(format!("unsupported pak compression ({name_of}): {name}"));
         }

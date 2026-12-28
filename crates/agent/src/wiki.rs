@@ -14,15 +14,80 @@ use std::{
 pub(crate) type Fetch<'a> = dyn Fn(&str, &[(&str, &str)]) -> Option<Value> + 'a;
 
 static CHARACTERS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(characters?|npcs?|protagonists?|antagonists?|boss(es)?|companions?|party( members)?|playable|cast|merchants?|vendors?|deities|spirits?|allies|villains?)\b").unwrap()
+    Regex::new(r"(?i)\b(characters?|npcs?|protagonists?|antagonists?|boss(es)?|companions?|party( members)?|playable|cast|merchants?|vendors?|deities|spirits?|allies|villains?|factions?|groups?|tribes?|clans?|crews?|citizens?|inhabitants?|residents?|enemies|creatures?|pilgrims?|pirates?|guards?)\b").unwrap()
 });
 static OTHERS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(locations?|areas?|zones?|regions?|worlds?|levels?|chapters?|acts?|quests?|missions?|events?|items?|objects?|tools?|weapons?|skills?|abilities|collectibles?|achievements?|trophies|soundtrack|mechanics|minigames?|puzzles?|settings?|places?)\b").unwrap()
+    Regex::new(r"(?i)\b(locations?|areas?|zones?|regions?|worlds?|levels?|chapters?|acts?|quests?|missions?|events?|items?|objects?|weapons?|skills?|abilities|collectibles?|achievements?|trophies|soundtrack|mechanics|minigames?|puzzles?|settings?|places?)\b").unwrap()
 });
 static GENDER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\|\s*(?:gender|sex|pronouns?)\s*=\s*([^\n|{}<]+)").unwrap());
 static ROLE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)\|\s*(?:role|type|occupation)\s*=\s*([^\n|{}<]+)").unwrap());
+    LazyLock::new(|| Regex::new(r"(?i)\|\s*(?:role|type|occupation|class)\s*=\s*([^\n|{}<]+)").unwrap());
+static FACTION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\|\s*(?:faction|affiliation|allegiance|clan|tribe|crew|guild|group|organization|team)\s*=\s*([^\n|{}<]+)").unwrap()
+});
+static ORIGIN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\|\s*(?:location|home|origin|hometown|region|residence|birthplace)\s*=\s*([^\n|{}<]+)").unwrap()
+});
+static PERSONALITY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\|\s*(?:personality|traits|alignment|temperament|nature)\s*=\s*([^\n|{}<]+)").unwrap());
+
+fn clean_wiki_field(raw: &str, max_chars: usize) -> String {
+    let mut text = raw.replace(['[', ']', '\''], "");
+    if let Some((_, display)) = text.split_once('|') {
+        text = display.to_owned();
+    }
+    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(max_chars).collect()
+}
+
+fn is_generic_category(cat: &str) -> bool {
+    let lower = cat.to_lowercase();
+    let base = lower.split('(').next().unwrap_or(&lower).trim();
+    matches!(
+        base,
+        "characters" | "npcs" | "npc" | "bosses" | "boss" | "enemies" | "enemy"
+            | "creatures" | "male characters" | "female characters" | "non-binary characters"
+            | "articles" | "stubs" | "stub" | "pages" | "disambiguation" | "all characters"
+            | "additional content" | "cut content" | "dlc" | "hidden dreams" | "the grimm troupe"
+            | "lifeblood" | "godmaster" | "silksong" | "hollow knight"
+    ) || lower.contains("stub")
+        || lower.contains("template")
+        || lower.contains("needs ")
+        || lower.contains("missing ")
+        || lower.contains("content (")
+}
+
+fn extract_groups(categories: Option<&Value>, infobox: &str) -> Vec<String> {
+    let mut groups: Vec<String> = Vec::new();
+    let mut push_group = |raw: &str| -> usize {
+        let cleaned = clean_wiki_field(raw, 36);
+        let lower = cleaned.to_lowercase();
+        if cleaned.len() >= 2 && !is_generic_category(&lower) && !groups.iter().any(|g| g.eq_ignore_ascii_case(&cleaned)) {
+            groups.push(lower);
+        }
+        groups.len()
+    };
+    if let Some(re) = FACTION.captures(infobox) {
+        for part in re[1].split([',', ';', '/']) {
+            push_group(part);
+        }
+    }
+    if let Some(re) = ORIGIN.captures(infobox) {
+        for part in re[1].split([',', ';', '/']) {
+            push_group(part);
+        }
+    }
+    for cat in categories.and_then(|v| v.as_array()).into_iter().flatten() {
+        if let Some(title) = cat["title"].as_str() {
+            let name = title.strip_prefix("Category:").unwrap_or(title).trim();
+            if push_group(name) >= 6 {
+                break;
+            }
+        }
+    }
+    groups.truncate(6);
+    groups
+}
 
 pub(crate) struct Found {
     pub wiki: Wiki,
@@ -110,17 +175,17 @@ fn site_name(api: &str, fetch: &Fetch) -> Option<String> {
 }
 
 /// Guess the game's Fandom address and accept it only if its pages fit the text.
-pub(crate) fn fandom(game: &str, corpus: &BTreeSet<String>, fetch: &Fetch) -> Option<Found> {
+pub(crate) fn fandom(game: &str, corpus: &BTreeSet<String>, known_names: &[String], fetch: &Fetch) -> Option<Found> {
     let (host, title) = addresses(game).into_iter().find_map(|slug| {
         let host = format!("https://{slug}.fandom.com");
         let title = site_name(&format!("{host}/api.php"), fetch)?;
         same_game(game, &title).then_some((host, title))
     })?;
-    read(game, corpus, fetch, format!("{host}/api.php"), host, title, false)
+    read(game, corpus, known_names, fetch, format!("{host}/api.php"), host, title, false)
 }
 
 /// A wiki the user pointed to: any MediaWiki site, such as Fandom or wiki.gg.
-pub(crate) fn at(address: &str, game: &str, corpus: &BTreeSet<String>, fetch: &Fetch) -> Option<Found> {
+pub(crate) fn at(address: &str, game: &str, corpus: &BTreeSet<String>, known_names: &[String], fetch: &Fetch) -> Option<Found> {
     let rest = address.trim().trim_start_matches("https://").trim_start_matches("http://");
     let host = rest.split(['/', '?', '#']).next().filter(|h| h.contains('.'))?;
     let host = format!("https://{host}");
@@ -128,11 +193,12 @@ pub(crate) fn at(address: &str, game: &str, corpus: &BTreeSet<String>, fetch: &F
         let api = format!("{host}/{path}");
         site_name(&api, fetch).map(|title| (api, title))
     })?;
-    read(game, corpus, fetch, api, host, title, true)
+    read(game, corpus, known_names, fetch, api, host, title, true)
 }
 
 fn read(
-    game: &str, corpus: &BTreeSet<String>, fetch: &Fetch, api: String, host: String, title: String, trusted: bool,
+    game: &str, corpus: &BTreeSet<String>, known_names: &[String], fetch: &Fetch, api: String, host: String, title: String,
+    trusted: bool,
 ) -> Option<Found> {
     let query = |extra: &[(&str, &str)]| {
         let mut all = vec![("action", "query"), ("format", "json")];
@@ -147,10 +213,20 @@ fn read(
     let specific: Vec<String> = words(game).into_iter().rev().filter(|w| w.len() > 2 && w != "the" && w != "and").collect();
     let pick = |wanted: &dyn Fn(&str) -> bool, count: usize, fallback: [&str; 2]| {
         let mut found: Vec<&str> = categories.iter().copied().filter(|c| wanted(c)).collect();
-        found.sort_by_key(|c| {
-            let lower = c.to_lowercase();
-            (specific.iter().position(|w| lower.contains(w)).unwrap_or(specific.len()), lower)
-        });
+        // When a shared series wiki has categories for this specific title (e.g. "Silksong"),
+        // keep only the most specific tier so prequel categories are excluded.
+        if let Some(best_tier) = found
+            .iter()
+            .filter_map(|c| {
+                let lower = c.to_lowercase();
+                specific.iter().position(|w| lower.contains(w))
+            })
+            .min()
+        {
+            let tag = &specific[best_tier];
+            found.retain(|c| c.to_lowercase().contains(tag));
+        }
+        found.sort_by_key(|c| c.to_lowercase());
         found.truncate(count);
         if found.is_empty() { fallback.map(str::to_owned).to_vec() } else { found.into_iter().map(str::to_owned).collect() }
     };
@@ -169,23 +245,48 @@ fn read(
         }
         titles
     };
-    let people = members(pick(&|c| CHARACTERS.is_match(c), 4, ["Characters", "NPCs"]));
+    let people = members(pick(&|c| CHARACTERS.is_match(c), 8, ["Characters", "NPCs"]));
     let places = members(pick(&|c| OTHERS.is_match(c) && !CHARACTERS.is_match(c), 5, ["Locations", "Chapters"]));
 
     // Two shared names at least, or this is the wiki of another game.
     if !trusted && people.len() >= 3 && overlap(&people, corpus) + overlap(&places, corpus) < 2 {
         return None;
     }
-    let present: Vec<String> =
-        people.into_iter().filter(|t| overlap(std::slice::from_ref(t), corpus) > 0).take(60).collect();
+    let people_set: HashSet<String> = people.iter().map(|p| p.to_lowercase()).collect();
+    let mut present: Vec<String> = Vec::new();
+    let mut seen_present: HashSet<String> = HashSet::new();
+    // Prioritize characters already discovered from the game's translation files.
+    for name in known_names {
+        if seen_present.insert(name.to_lowercase()) {
+            present.push(name.clone());
+        }
+    }
+    for t in people {
+        if overlap(std::slice::from_ref(&t), corpus) > 0 && seen_present.insert(t.to_lowercase()) {
+            present.push(t);
+            if present.len() >= 80 {
+                break;
+            }
+        }
+    }
     let mut characters = Vec::new();
     for batch in present.chunks(20) {
         let titles = batch.join("|");
         let pages = query(&[
-            ("prop", "revisions|categories"), ("rvprop", "content"), ("rvsection", "0"), ("cllimit", "500"), ("titles", &titles),
+            ("prop", "extracts|revisions|categories"),
+            ("exintro", "1"),
+            ("explaintext", "1"),
+            ("exchars", "350"),
+            ("rvprop", "content"),
+            ("rvsection", "0"),
+            ("cllimit", "500"),
+            ("titles", &titles),
         ]);
         for page in pages["pages"].as_object().into_iter().flat_map(|p| p.values()) {
             let Some(name) = page["title"].as_str() else { continue };
+            if page.get("missing").is_some() {
+                continue;
+            }
             let text = page["revisions"][0]["*"].as_str().unwrap_or_default();
             let mut found = GENDER.captures(text).map_or(Gender::Unknown, |c| gender(&c[1]));
             if found == Gender::Unknown {
@@ -200,14 +301,85 @@ fn read(
                     found = Gender::Male;
                 }
             }
-            let role = ROLE.captures(text).map(|c| c[1].replace(['[', ']', '\''], "").trim().chars().take(40).collect());
+            let role = ROLE.captures(text).map(|c| clean_wiki_field(&c[1], 40)).unwrap_or_default();
+            let has_char_category = page["categories"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|c| c["title"].as_str().is_some_and(|t| CHARACTERS.is_match(t)));
+            let has_faction = FACTION.is_match(text);
+            // If this page wasn't in the wiki's character categories, require character or faction evidence.
+            if !people_set.contains(&name.to_lowercase()) && found == Gender::Unknown && role.is_empty() && !has_char_category && !has_faction {
+                continue;
+            }
+            let extract: String = page["extract"]
+                .as_str()
+                .unwrap_or_default()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .chars()
+                .take(350)
+                .collect();
+            let bio = if !extract.is_empty() {
+                extract
+            } else {
+                let mut bits = Vec::new();
+                if let Some(p) = PERSONALITY.captures(text) {
+                    let v = clean_wiki_field(&p[1], 80);
+                    if !v.is_empty() { bits.push(format!("Personality: {v}")); }
+                }
+                if let Some(f) = FACTION.captures(text) {
+                    let v = clean_wiki_field(&f[1], 60);
+                    if !v.is_empty() { bits.push(format!("Faction: {v}")); }
+                }
+                if let Some(o) = ORIGIN.captures(text) {
+                    let v = clean_wiki_field(&o[1], 60);
+                    if !v.is_empty() { bits.push(format!("Origin: {v}")); }
+                }
+                bits.join("; ")
+            };
+            let groups = extract_groups(page.get("categories"), text);
             characters.push(Character {
-                name: name.to_owned(), gender: found, role: role.unwrap_or_default(), source: "fandom".into(), ..Default::default()
+                name: name.to_owned(),
+                gender: found,
+                role,
+                bio,
+                groups,
+                source: "fandom".into(),
+                ..Default::default()
             });
         }
     }
     characters.sort_by(|a, b| a.name.cmp(&b.name));
-    let places = places.into_iter().take(150).map(|name| Place { name, kind: "place or event".into(), source: "fandom".into() }).collect();
+
+    let mut place_summaries: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut place_titles: Vec<String> = places.iter().filter(|t| overlap(std::slice::from_ref(t), corpus) > 0).cloned().collect();
+    if place_titles.is_empty() {
+        place_titles = places.iter().take(40).cloned().collect();
+    } else {
+        place_titles.truncate(40);
+    }
+    for batch in place_titles.chunks(20) {
+        let titles = batch.join("|");
+        let pages = query(&[("prop", "extracts"), ("exintro", "1"), ("explaintext", "1"), ("exchars", "220"), ("titles", &titles)]);
+        for page in pages["pages"].as_object().into_iter().flat_map(|p| p.values()) {
+            if let (Some(title), Some(ext)) = (page["title"].as_str(), page["extract"].as_str()) {
+                let summary: String = ext.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(220).collect();
+                if !summary.is_empty() {
+                    place_summaries.insert(title.to_owned(), summary);
+                }
+            }
+        }
+    }
+    let places = places
+        .into_iter()
+        .take(150)
+        .map(|name| {
+            let summary = place_summaries.remove(&name).unwrap_or_default();
+            Place { name, kind: "place or event".into(), summary, source: "fandom".into() }
+        })
+        .collect();
     Some(Found { wiki: Wiki { provider: if host.ends_with(".fandom.com") { "Fandom" } else { "Wiki" }.into(), title, url: host, summary: String::new() }, characters, places })
 }
 
@@ -230,6 +402,248 @@ pub(crate) fn wikipedia(game: &str, fetch: &Fetch) -> Option<Wiki> {
     (!summary.is_empty()).then(|| Wiki {
         provider: "Wikipedia".into(), title, url: page["fullurl"].as_str().unwrap_or_default().into(), summary,
     })
+}
+
+pub(crate) struct Page {
+    pub url: String,
+    pub facts: Vec<(String, String)>,
+}
+
+/// Wikitext to plain words.
+fn plain(text: &str) -> String {
+    static DROP: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?s)<!--.*?-->|<ref[^>]*/>|<ref[^>]*>.*?</ref>|\[\[(?:File|Image|Category):[^\]]*\]\]|\[https?://\S*\s*[^\]]*\]").unwrap()
+    });
+    static TEMPLATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{\{[^{}]*\}\}").unwrap());
+    static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[\[(?:[^\]|]*\|)?([^\]|]*)\]\]").unwrap());
+    static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^<>]*>|'{2,}|\[\[|\]\]").unwrap());
+    let mut out = DROP.replace_all(text, " ").into_owned();
+    // Innermost first, so nested templates go too.
+    for _ in 0..4 {
+        out = TEMPLATE.replace_all(&out, " ").into_owned();
+    }
+    let out = LINK.replace_all(&out, "$1");
+    TAG.replace_all(&out, " ").split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn sentences(text: &str, max: usize) -> String {
+    let short: String = text.chars().take(max).collect();
+    match short.rfind(['.', '!', '?']) {
+        Some(end) if short.len() < text.len() => short[..=end].to_owned(),
+        _ => short,
+    }
+}
+
+/// What one character page says.
+fn facts(wikitext: &str) -> Vec<(String, String)> {
+    static FIELD: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?im)^\s*\|\s*(gender|sex|pronouns|role|occupation|class|type|faction|affiliation|allegiance|tribe|species|location|area)\s*=[ \t]*(.*)$").unwrap()
+    });
+    static QUOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?is)\{\{quote\s*\|(.*?)\|\s*\[?https?:").unwrap());
+    static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^==+\s*(.*?)\s*==+\s*$").unwrap());
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut push = |label: &str, value: String| {
+        if value.chars().any(char::is_alphabetic) && !out.iter().any(|(l, _)| l == label) {
+            out.push((label.to_owned(), value));
+        }
+    };
+    for found in FIELD.captures_iter(wikitext) {
+        let label = match found[1].to_lowercase().as_str() {
+            "gender" | "sex" | "pronouns" => "Gender",
+            "role" | "occupation" | "class" | "type" => "Role",
+            "faction" | "affiliation" | "allegiance" | "tribe" => "Affiliation",
+            "species" => "Species",
+            _ => "Location",
+        };
+        push(label, sentences(&plain(&found[2]), 100));
+    }
+    if let Some(quote) = QUOTE.captures(wikitext) {
+        push("Description", sentences(&plain(&quote[1]), 300));
+    }
+    let headings: Vec<_> = HEADING.captures_iter(wikitext).map(|c| (c.get(0).map_or(0..0, |m| m.range()), c[1].to_lowercase())).collect();
+    for (at, (range, title)) in headings.iter().enumerate() {
+        let label = if ["personality", "character", "behaviour", "behavior"].iter().any(|w| title.contains(w)) {
+            "Personality"
+        } else if title.contains("speech") || title.contains("voice") {
+            "Speech"
+        } else {
+            continue;
+        };
+        let end = headings.get(at + 1).map_or(wikitext.len(), |h| h.0.start);
+        push(label, sentences(&plain(&wikitext[range.end..end]), 300));
+    }
+    // The opening text, without what it says about trailers and first showings.
+    let intro = plain(&wikitext[..headings.first().map_or(wikitext.len(), |h| h.0.start)]);
+    let about: Vec<&str> = intro
+        .split_inclusive(['.', '!', '?'])
+        .filter(|s| {
+            let s = s.to_lowercase();
+            !["trailer", "first revealed", "appearance", "|", "="].iter().any(|w| s.contains(w))
+        })
+        .take(3)
+        .collect();
+    push("About", sentences(about.concat().trim(), 300));
+    out
+}
+
+/// The pages of these characters, by name. Only the names are sent.
+pub(crate) fn character_pages(
+    wiki_url: &str, game: &str, names: &[String], fetch: &Fetch, stopped: &dyn Fn() -> bool,
+) -> Vec<(String, Page)> {
+    let host = wiki_url.trim().trim_end_matches('/');
+    if !host.starts_with("https://") {
+        return Vec::new();
+    }
+    let Some(api) = ["api.php", "w/api.php"].iter().map(|p| format!("{host}/{p}")).find(|api| site_name(api, fetch).is_some()) else {
+        return Vec::new();
+    };
+    // A series wiki keeps each game's page as "Name (Title)".
+    let tag = words(game).pop().map(|w| format!("{}{}", w[..1].to_uppercase(), &w[1..])).unwrap_or_default();
+    let get = |titles: &str| {
+        fetch(&api, &[
+            ("action", "query"), ("format", "json"), ("redirects", "1"), ("prop", "revisions"), ("rvprop", "content"),
+            ("titles", titles),
+        ])
+        .map(|mut v| v["query"].take())
+        .unwrap_or_default()
+    };
+    // Wiki title (lowercase) -> (title, text), following the server's renames.
+    let read = |titles: &[String]| {
+        let answer = get(&titles.join("|"));
+        let mut found = std::collections::HashMap::new();
+        for page in answer["pages"].as_object().into_iter().flat_map(|p| p.values()) {
+            if let (Some(title), Some(text)) = (page["title"].as_str(), page["revisions"][0]["*"].as_str()) {
+                found.insert(title.to_lowercase(), (title.to_owned(), text.to_owned()));
+            }
+        }
+        for kind in ["redirects", "normalized"] {
+            for step in answer[kind].as_array().into_iter().flatten() {
+                let (Some(from), Some(to)) = (step["from"].as_str(), step["to"].as_str()) else { continue };
+                if let Some(page) = found.get(&to.to_lowercase()).cloned() {
+                    found.insert(from.to_lowercase(), page);
+                }
+            }
+        }
+        found
+    };
+    let usable = |name: &str| !name.is_empty() && !name.contains(['|', '#', '[', ']', '{', '}']);
+    let mut out = Vec::new();
+    for batch in names.iter().filter(|n| usable(n)).cloned().collect::<Vec<_>>().chunks(20) {
+        if stopped() {
+            break;
+        }
+        // Speakers are often named after a script, such as "Shakra Aid" or "Seth Bay": when the
+        // rest of the name only says where or what the script is, try the first word too.
+        // Never for "Hunter Fan", who is not the Hunter.
+        const SCRIPT: &str = "Aid Shop Repair Sauna Saved Quest Sit Final Festival Guardian Bay Slab Citadel Boneforest Greymoor Shellwood Belltown";
+        let first = |n: &str| {
+            let (first, rest) = n.split_once(' ')?;
+            SCRIPT.split(' ').any(|w| w == rest).then(|| first.to_owned())
+        };
+        let asked: Vec<String> =
+            batch.iter().flat_map(|n| [Some(format!("{n} ({tag})")), Some(n.clone()), first(n)]).flatten().collect();
+        let mut found = std::collections::HashMap::new();
+        for some in asked.chunks(20) {
+            found.extend(read(some));
+        }
+        for name in batch {
+            let mut page = found
+                .get(&format!("{name} ({tag})").to_lowercase())
+                .or_else(|| found.get(&name.to_lowercase()))
+                .cloned()
+                .or_else(|| {
+                    let first = first(name)?;
+                    found.get(&first.to_lowercase()).filter(|(title, _)| title.eq_ignore_ascii_case(&first)).cloned()
+                });
+            // "Garmond" lives at "Garmond and Zaza": search, and accept only a title holding the name.
+            if page.is_none() && !stopped() {
+                let hits = fetch(&api, &[("action", "query"), ("format", "json"), ("list", "search"), ("srsearch", name), ("srlimit", "3")]);
+                let wanted = words(name);
+                let title = hits.as_ref().and_then(|h| {
+                    h["query"]["search"].as_array()?.iter().filter_map(|h| h["title"].as_str()).find(|t| {
+                        let title = words(t);
+                        !t.contains(':') && wanted.iter().all(|w| title.contains(w))
+                    })
+                });
+                page = title.and_then(|t| read(&[t.to_owned()]).remove(&t.to_lowercase()));
+            }
+            let Some((title, text)) = page else { continue };
+            let said = facts(&text);
+            // A page about a person, not about a place or an item.
+            if said.iter().any(|(l, _)| l == "Gender") || text.to_lowercase().contains("infobox npc") || text.to_lowercase().contains("infobox boss") {
+                let url = format!("{host}/wiki/{}", title.replace(' ', "_").replace('?', "%3F").replace('#', "%23"));
+                out.push((name.clone(), Page { url, facts: said }));
+            }
+        }
+    }
+    out
+}
+
+/// Fetch specific wiki pages (characters, factions, or locations) on demand for the discovery agent.
+pub(crate) fn fetch_pages(wiki_url: &str, titles: &[String], fetch: &Fetch) -> Vec<Value> {
+    let rest = wiki_url.trim().trim_start_matches("https://").trim_start_matches("http://");
+    let Some(host) = rest.split(['/', '?', '#']).next().filter(|h| h.contains('.')) else {
+        return Vec::new();
+    };
+    let host = format!("https://{host}");
+    let Some(api) = ["api.php", "w/api.php"]
+        .iter()
+        .map(|p| format!("{host}/{p}"))
+        .find(|api| site_name(api, fetch).is_some())
+    else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for batch in titles.iter().take(15).cloned().collect::<Vec<_>>().chunks(15) {
+        let joined = batch.join("|");
+        let Some(resp) = fetch(
+            &api,
+            &[
+                ("action", "query"),
+                ("format", "json"),
+                ("redirects", "1"),
+                ("prop", "extracts|revisions|categories"),
+                ("exintro", "1"),
+                ("explaintext", "1"),
+                ("exchars", "450"),
+                ("rvprop", "content"),
+                ("rvsection", "0"),
+                ("cllimit", "30"),
+                ("titles", &joined),
+            ],
+        ) else {
+            continue;
+        };
+        for page in resp["query"]["pages"].as_object().into_iter().flat_map(|p| p.values()) {
+            let Some(title) = page["title"].as_str() else { continue };
+            if page.get("missing").is_some() {
+                continue;
+            }
+            let raw = page["revisions"][0]["*"].as_str().unwrap_or_default();
+            let found_gender = GENDER.captures(raw).map_or(Gender::Unknown, |c| gender(&c[1]));
+            let role = ROLE.captures(raw).map(|c| clean_wiki_field(&c[1], 50)).unwrap_or_default();
+            let groups = extract_groups(page.get("categories"), raw);
+            let origin = ORIGIN.captures(raw).map(|c| clean_wiki_field(&c[1], 60)).unwrap_or_default();
+            let extract: String = page["extract"]
+                .as_str()
+                .unwrap_or_default()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .chars()
+                .take(400)
+                .collect();
+            out.push(serde_json::json!({
+                "title": title,
+                "gender": format!("{found_gender:?}").to_lowercase(),
+                "role": role,
+                "origin": origin,
+                "groups": groups,
+                "summary": extract,
+            }));
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -258,17 +672,17 @@ mod tests {
     #[test]
     fn a_wiki_is_used_only_when_it_matches_the_game_text() {
         let corpus = |text: &str| words(text).into_iter().collect::<BTreeSet<_>>();
-        let found = fandom("MoonQuest", &corpus("Lena met old Tom at the harbor"), &fake).unwrap();
+        let found = fandom("MoonQuest", &corpus("Lena met old Tom at the harbor"), &[], &fake).unwrap();
         let people: Vec<_> = found.characters.iter().map(|c| (c.name.as_str(), c.gender.clone(), c.role.as_str())).collect();
         assert_eq!(people, [("Lena", Gender::Female, "Pilot"), ("Old Tom", Gender::Male, "")]);
         assert_eq!((found.wiki.title.as_str(), found.places[0].name.as_str()), ("Moon Quest Wiki", "Harbor"));
-        assert!(fandom("Moon Quest", &corpus("something else entirely"), &fake).is_none());
-        assert!(fandom("Other", &corpus("Lena Tom harbor"), &fake).is_none());
+        assert!(fandom("Moon Quest", &corpus("something else entirely"), &[], &fake).is_none());
+        assert!(fandom("Other", &corpus("Lena Tom harbor"), &[], &fake).is_none());
         assert!(wikipedia("Moon Quest", &fake).is_none());
         // The user's own link is used even when the game's name differs.
-        let given = at("moonquest.fandom.com/wiki/Lena", "Other", &corpus("x"), &fake).unwrap();
+        let given = at("moonquest.fandom.com/wiki/Lena", "Other", &corpus("x"), &[], &fake).unwrap();
         assert_eq!(given.wiki.url, "https://moonquest.fandom.com");
-        assert!(at("nonsense", "Other", &corpus("x"), &fake).is_none());
+        assert!(at("nonsense", "Other", &corpus("x"), &[], &fake).is_none());
     }
 
     #[test]

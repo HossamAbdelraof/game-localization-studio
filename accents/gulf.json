@@ -1,0 +1,361 @@
+{
+ "schema_version": 1,
+ "id": "gulf",
+ "name": "خليجي",
+ "locale": "ar-SA",
+ "summary": "خليجي دافئ وواضح، يناسب التجار والرحالة وسكان الصحراء والنبلاء.",
+ "system_guidance": "اكتب بلهجة خليجية بيضاء طبيعية ومفهومة للجميع. أبرز نبرة الكرم أو الدهاء التجاري حسب الشخصية دون مبالغة.",
+ "preferred_phrases": [
+  "يا هلا",
+  "على راسي",
+  "وش السالفة"
+ ],
+ "avoid_phrases": [
+  "المفردات المحلية الثقيلة",
+  "التشكيل"
+ ],
+ "examples": [
+  {
+   "source": "Fine wares for a fair price.",
+   "target": "بضاعة طيبة بسعر يرضيك.",
+   "note": "written"
+  },
+  {
+   "source": "What brings you here?",
+   "target": "وش اللي جابك هنا؟",
+   "note": "written"
+  },
+  {
+   "source": "What are you doing here?",
+   "target": "وش تسوين هني؟",
+   "note": "written"
+  },
+  {
+   "source": "I don't want to fight you now.",
+   "target": "ما أبغى أتهاوش معك الحين.",
+   "note": "written"
+  },
+  {
+   "source": "Climb higher, little one. I will wait here.",
+   "target": "اركبي فوق أكثر يا صغيرة، أنا بنتظرك هني.",
+   "note": "written"
+  },
+  {
+   "source": "Look at this! It is very good.",
+   "target": "طالعي هذا! مرة زين.",
+   "note": "written"
+  },
+  {
+   "source": "Why did you come back again?",
+   "target": "ليش رجعتي مرة ثانية؟",
+   "note": "written"
+  },
+  {
+   "source": "We can go together, if you want.",
+   "target": "نقدر نروح مع بعض لو تبغين.",
+   "note": "written"
+  },
+  {
+   "source": "There is nothing left for someone like me.",
+   "target": "ما بقى شي لواحد مثلي.",
+   "note": "written"
+  },
+  {
+   "source": "Take this, you must not lose it.",
+   "target": "خذي هذا، ولا تضيعينه.",
+   "note": "written"
+  },
+  {
+   "source": "Where are all these people going?",
+   "target": "وين رايحين كل هالناس؟",
+   "note": "written"
+  },
+  {
+   "source": "Sleep a little, you still look tired.",
+   "target": "نامي لك شوي، للحين مبين عليك التعب.",
+   "note": "written"
+  }
+ ],
+ "grammar": [
+  "النفي: (ما) للأفعال و(مو) للأسماء: ما أدري، مو كذا.",
+  "المستقبل: (راح) أو (بـ): راح أروح، بشوف.",
+  "السؤال: وش، شلون، ليش، وين.",
+  "مخاطبة المؤنث: الفعل بالياء (روحي، شوفي)، والمذكر بدونها، والجمع بالواو (روحوا).",
+  "الإشارة: هذا، هذي، هذولا."
+ ],
+ "lexicon": [
+  {
+   "en": "now",
+   "msa": "الآن",
+   "to": "الحين"
+  },
+  {
+   "en": "what",
+   "msa": "ماذا",
+   "to": "وش"
+  },
+  {
+   "en": "why",
+   "msa": "لماذا",
+   "to": "ليش"
+  },
+  {
+   "en": "how",
+   "msa": "كيف",
+   "to": "شلون"
+  },
+  {
+   "en": "where",
+   "msa": "أين",
+   "to": "وين"
+  },
+  {
+   "en": "when",
+   "msa": "متى",
+   "to": "متى"
+  },
+  {
+   "en": "who",
+   "msa": "من",
+   "to": "منو"
+  },
+  {
+   "en": "not",
+   "msa": "ليس",
+   "to": "مو"
+  },
+  {
+   "en": "want",
+   "msa": "أريد",
+   "to": "أبغى"
+  },
+  {
+   "en": "you want",
+   "msa": "تريد",
+   "to": "تبغى"
+  },
+  {
+   "en": "this",
+   "msa": "هذا",
+   "to": "هذا"
+  },
+  {
+   "en": "this (f.)",
+   "msa": "هذه",
+   "to": "هذي"
+  },
+  {
+   "en": "these",
+   "msa": "هؤلاء",
+   "to": "هذولا"
+  },
+  {
+   "en": "here",
+   "msa": "هنا",
+   "to": "هني"
+  },
+  {
+   "en": "there",
+   "msa": "هناك",
+   "to": "هناك"
+  },
+  {
+   "en": "good",
+   "msa": "جيد",
+   "to": "زين"
+  },
+  {
+   "en": "very",
+   "msa": "جدا",
+   "to": "مرة"
+  },
+  {
+   "en": "much",
+   "msa": "كثير",
+   "to": "وايد"
+  },
+  {
+   "en": "little",
+   "msa": "قليل",
+   "to": "شوي"
+  },
+  {
+   "en": "also",
+   "msa": "أيضا",
+   "to": "بعد"
+  },
+  {
+   "en": "like",
+   "msa": "مثل",
+   "to": "مثل"
+  },
+  {
+   "en": "also so",
+   "msa": "لذلك",
+   "to": "عشان كذا"
+  },
+  {
+   "en": "because",
+   "msa": "لأن",
+   "to": "لأن"
+  },
+  {
+   "en": "will",
+   "msa": "سوف",
+   "to": "راح"
+  },
+  {
+   "en": "go",
+   "msa": "اذهب",
+   "to": "روح"
+  },
+  {
+   "en": "come",
+   "msa": "تعال",
+   "to": "تعال"
+  },
+  {
+   "en": "look",
+   "msa": "انظر",
+   "to": "طالع"
+  },
+  {
+   "en": "see",
+   "msa": "أرى",
+   "to": "أشوف"
+  },
+  {
+   "en": "give me",
+   "msa": "أعطني",
+   "to": "عطني"
+  },
+  {
+   "en": "take",
+   "msa": "خذ",
+   "to": "خذ"
+  },
+  {
+   "en": "do",
+   "msa": "أفعل",
+   "to": "أسوي"
+  },
+  {
+   "en": "can",
+   "msa": "أستطيع",
+   "to": "أقدر"
+  },
+  {
+   "en": "must",
+   "msa": "يجب",
+   "to": "لازم"
+  },
+  {
+   "en": "nothing",
+   "msa": "لا شيء",
+   "to": "ولا شي"
+  },
+  {
+   "en": "something",
+   "msa": "شيء",
+   "to": "شي"
+  },
+  {
+   "en": "someone",
+   "msa": "أحد",
+   "to": "أحد"
+  },
+  {
+   "en": "still",
+   "msa": "ما زلت",
+   "to": "للحين"
+  },
+  {
+   "en": "just",
+   "msa": "فقط",
+   "to": "بس"
+  },
+  {
+   "en": "again",
+   "msa": "مرة أخرى",
+   "to": "مرة ثانية"
+  },
+  {
+   "en": "together",
+   "msa": "معا",
+   "to": "مع بعض"
+  },
+  {
+   "en": "today",
+   "msa": "اليوم",
+   "to": "اليوم"
+  },
+  {
+   "en": "little one",
+   "msa": "صغيرة",
+   "to": "صغيرة"
+  },
+  {
+   "en": "climb",
+   "msa": "تسلق",
+   "to": "اركب"
+  },
+  {
+   "en": "sleep",
+   "msa": "نام",
+   "to": "نام"
+  },
+  {
+   "en": "find",
+   "msa": "أجد",
+   "to": "ألقى"
+  },
+  {
+   "en": "drink",
+   "msa": "اشرب",
+   "to": "اشرب"
+  },
+  {
+   "en": "friend",
+   "msa": "صديقي",
+   "to": "يا خوي"
+  }
+ ],
+ "markers": [
+  "وش",
+  "الحين",
+  "زين",
+  "أبغى",
+  "ابغى",
+  "تبغى",
+  "يبغى",
+  "مرة",
+  "ليش",
+  "مو",
+  "وين",
+  "هني",
+  "شلون",
+  "كذا"
+ ],
+ "forbidden": [
+  "سوف",
+  "لماذا",
+  "ماذا",
+  "ليس",
+  "ليست",
+  "الذي",
+  "التي",
+  "الذين",
+  "هؤلاء",
+  "أولئك",
+  "الآن",
+  "ذلك",
+  "تلك",
+  "دلوقتي",
+  "عايز",
+  "عايزة",
+  "إيه",
+  "كده",
+  "أوي",
+  "هلق"
+ ]
+}

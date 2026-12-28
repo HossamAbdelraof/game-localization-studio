@@ -38,7 +38,17 @@ pub fn validate_translation(
     if translated.target.trim().is_empty() {
         issues.push(TranslationIssue::EmptyTarget);
     }
-    if protected_tokens(&source.source) != protected_tokens(&translated.target) {
+    let (before, after) = (protected_tokens(&source.source), protected_tokens(&translated.target));
+    // Whether `[Name]` is a label or a variable depends on where it stands, and Arabic
+    // word order moves it, so bracket tokens are counted as plain text.
+    let changed = before.keys().chain(after.keys()).any(|token| {
+        if token.starts_with('[') {
+            source.source.matches(token.as_str()).count() != translated.target.matches(token.as_str()).count()
+        } else {
+            before.get(token) != after.get(token)
+        }
+    });
+    if changed {
         issues.push(TranslationIssue::ProtectedTokensChanged);
     }
     issues
@@ -129,58 +139,109 @@ fn mirror(c: char) -> char {
 
 /// Display-ordered text for games without right-to-left support. Lines are
 /// wrapped first, because such games would wrap reversed text bottom-up.
-/// Markup keeps its place and placeholders stay intact.
+/// Markup keeps valid open/close order and placeholders stay intact.
 pub fn game_text(text: &str, width: usize) -> String {
     if !text.contains(is_arabic) {
         return text.to_owned();
     }
     let mut out = String::new();
-    let mut copied = 0;
-    for (start, end) in protected_spans(text) {
-        if text[start..].starts_with('<') {
-            push_game_segment(&mut out, &text[copied..start], width);
-            out.push_str(&text[start..end]);
-            copied = end;
-        }
-    }
-    push_game_segment(&mut out, &text[copied..], width);
+    push_game_segment(&mut out, text, width);
     out
 }
 
+fn tag_name(tag: &str) -> Option<(bool, &str)> {
+    let inner = tag.strip_prefix('<')?.strip_suffix('>')?.trim();
+    if inner.is_empty() || inner.ends_with('/') {
+        return None;
+    }
+    if let Some(rest) = inner.strip_prefix('/') {
+        let name = rest.split(|c: char| c.is_whitespace() || c == '=').next()?;
+        (!name.is_empty()).then_some((true, name))
+    } else {
+        let name = inner.split(|c: char| c.is_whitespace() || c == '=').next()?;
+        (!name.is_empty()).then_some((false, name))
+    }
+}
+
 fn push_game_segment(out: &mut String, segment: &str, width: usize) {
-    // Each placeholder becomes one private-use character so reordering cannot
-    // split it; that range holds 6400 characters.
+    // Each placeholder or markup tag becomes one private-use character so
+    // BiDi reordering keeps it atomic and never breaks Arabic sentence order.
+    // Markup tags are wrapped in RLM (U+200F) so they stay bound to the RTL
+    // flow instead of merging with adjacent LTR placeholders, then stripped.
     const FIRST: u32 = 0xE000;
+    const RLM: char = '\u{200F}';
     let spans = protected_spans(segment);
     let mut plain = String::new();
     let mut copied = 0;
     for (index, (start, end)) in spans.iter().enumerate().take(6400) {
         plain.push_str(&segment[copied..*start]);
+        let is_tag = segment[*start..*end].starts_with('<');
+        if is_tag {
+            plain.push(RLM);
+        }
         plain.extend(char::from_u32(FIRST + index as u32));
+        if is_tag {
+            plain.push(RLM);
+        }
         copied = *end;
     }
     plain.push_str(&segment[copied..]);
+    let visible_len = |word: &str| {
+        word.chars()
+            .filter(|&c| {
+                c != RLM
+                    && (c as u32)
+                        .checked_sub(FIRST)
+                        .and_then(|i| spans.get(i as usize))
+                        .is_none_or(|(s, e)| !segment[*s..*e].starts_with('<'))
+            })
+            .count()
+    };
     let mut lines = Vec::new();
     for line in plain.split('\n') {
         let mut current = String::new();
+        let mut current_len = 0usize;
         for word in line.split(' ') {
+            let word_len = visible_len(word);
             if !current.trim().is_empty()
                 && width > 0
-                && current.chars().count() + 1 + word.chars().count() > width
+                && current_len + 1 + word_len > width
             {
                 lines.push(std::mem::take(&mut current));
+                current_len = 0;
             } else if !current.is_empty() {
                 current.push(' ');
+                current_len += 1;
             }
             current.push_str(word);
+            current_len += word_len;
         }
         lines.push(current);
     }
-    for c in lines.iter().map(|l| visual_line(l)).collect::<Vec<_>>().join("\n").chars() {
-        match (c as u32).checked_sub(FIRST).and_then(|i| spans.get(i as usize)) {
-            Some((start, end)) => out.push_str(&segment[*start..*end]),
-            None => out.push(c),
+    let visual = lines.iter().map(|l| visual_line(l)).collect::<Vec<_>>().join("\n");
+    let mut tokens: Vec<String> = visual
+        .chars()
+        .filter(|&c| c != RLM)
+        .map(|c| match (c as u32).checked_sub(FIRST).and_then(|i| spans.get(i as usize)) {
+            Some((start, end)) => segment[*start..*end].to_owned(),
+            None => c.to_string(),
+        })
+        .collect();
+    // When an RTL run reverses `<tag>...</tag>` into `</tag>...<tag>`, swap the
+    // pair back so rich-text engines receive valid open-then-close markup.
+    let mut pending_close: Vec<(String, usize)> = Vec::new();
+    for i in 0..tokens.len() {
+        let Some((is_close, name)) = tag_name(&tokens[i]) else { continue };
+        let name_lower = name.to_ascii_lowercase();
+        if is_close {
+            pending_close.push((name_lower, i));
+        } else if let Some(pos) = pending_close.iter().rposition(|(n, _)| *n == name_lower) {
+            let (_, close_idx) = pending_close.remove(pos);
+            tokens.swap(close_idx, i);
         }
+    }
+    for token in tokens {
+        out.push_str(&token);
     }
 }
 
@@ -228,9 +289,62 @@ fn protected_spans(text: &str) -> Vec<(usize, usize)> {
                 continue;
             }
         }
+        if let Some(end) = escape_end(bytes, i).or_else(|| variable_end(text, i)) {
+            tokens.push((i, end));
+            i = end;
+            continue;
+        }
         i += text[i..].chars().next().unwrap().len_utf8();
     }
     tokens
+}
+
+/// Engine codes: RPG Maker `\N[1]` `\C[2]` `\.` `\!`, and a literal `\n`.
+fn escape_end(bytes: &[u8], start: usize) -> Option<usize> {
+    if bytes[start] != b'\\' {
+        return None;
+    }
+    let letters = bytes[start + 1..].iter().take_while(|b| b.is_ascii_alphabetic()).count();
+    let after = start + 1 + letters;
+    if letters > 0 && bytes.get(after) == Some(&b'[') {
+        return bytes[after..].iter().position(|&b| b == b']').map(|at| after + at + 1);
+    }
+    bytes
+        .get(start + 1)
+        .filter(|b| b.is_ascii_alphabetic() || b".|!<>^{}$\\".contains(b))
+        .map(|_| start + 2)
+}
+
+/// Sound cues written like variables; they are translated.
+// shortcut: a fixed list, extend it when a game's cue stays in English.
+const CUES: &str = " sighs sigh laughs laugh laughter gasps gasp groans grunts screams crying chuckles coughs whispers yells pants music applause silence static inaudible ";
+
+/// Ren'Py style `[player]`, `[hp_max]`, `[who.name!t]`. A capitalized word that
+/// opens a line (`[Lena] Hi`) is a speaker label and stays translatable.
+fn variable_end(text: &str, start: usize) -> Option<usize> {
+    if text.as_bytes()[start] != b'[' {
+        return None;
+    }
+    let mut depth = 0;
+    let end = start + text[start..].bytes().position(|b| {
+        depth += match b {
+            b'[' => 1,
+            b']' => -1,
+            _ => 0,
+        };
+        depth == 0
+    })? + 1;
+    let inner = &text[start + 1..end - 1];
+    let identifier = inner.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && inner.chars().all(|c| c.is_ascii_alphanumeric() || "_.!:[]'\"".contains(c));
+    if !identifier || CUES.contains(&format!(" {inner} ")) {
+        return None;
+    }
+    let mut letters = inner.chars();
+    let capitalized = letters.next().is_some_and(|c| c.is_ascii_uppercase()) && letters.all(|c| c.is_ascii_lowercase());
+    let before = text[..start].rsplit('\n').next().unwrap_or_default().trim();
+    let opens_line = before.is_empty() || before == "-" || before.ends_with("CC:") || before.ends_with('>');
+    (!(capitalized && opens_line)).then_some(end)
 }
 
 fn printf_placeholder_end(bytes: &[u8], start: usize) -> Option<usize> {
@@ -244,7 +358,8 @@ fn printf_placeholder_end(bytes: &[u8], start: usize) -> Option<usize> {
     } else {
         i = positional_start;
     }
-    while i < bytes.len() && b"-+ #0'".contains(&bytes[i]) {
+    // No space flag: it would read "50% off" as a placeholder.
+    while i < bytes.len() && b"-+#0'".contains(&bytes[i]) {
         i += 1;
     }
     while i < bytes.len() && bytes[i].is_ascii_digit() {
@@ -287,6 +402,9 @@ pub struct CharacterProfile {
     /// Group IDs in preference order. The first group with an assignment wins.
     #[serde(default)]
     pub groups: Vec<String>,
+    /// Optional place/location ID associated with this line or character.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
     pub register: Option<String>,
     pub personality: Option<String>,
     pub preferred_terms: Vec<String>,
@@ -294,35 +412,76 @@ pub struct CharacterProfile {
     pub examples: Vec<String>,
 }
 
-/// Project-wide accent defaults. Resolution precedence is character, then the
-/// first assigned group in `CharacterProfile::groups`, then project default.
+/// Project-wide accent defaults. Resolution precedence follows `priority`
+/// (default: `["character", "group", "place"]`), then project default.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AccentAssignment {
     #[serde(default)]
     pub default_accent_id: Option<String>,
     #[serde(default)]
     pub group_accent_ids: BTreeMap<String, String>,
+    #[serde(default)]
+    pub place_accent_ids: BTreeMap<String, String>,
+    /// Ordered scopes: `"character"`, `"group"`, `"place"`. Empty uses the default order.
+    #[serde(default)]
+    pub priority: Vec<String>,
 }
 
 impl AccentAssignment {
+    pub fn effective_priority(&self) -> Vec<&str> {
+        let mut order: Vec<&str> = self
+            .priority
+            .iter()
+            .map(String::as_str)
+            .filter(|s| matches!(*s, "character" | "group" | "place"))
+            .collect();
+        for scope in ["character", "group", "place"] {
+            if !order.contains(&scope) {
+                order.push(scope);
+            }
+        }
+        order
+    }
+
     pub fn resolve_for(&self, character: &CharacterProfile) -> Option<String> {
-        character
-            .accent_id
-            .as_ref()
-            .filter(|id| !id.trim().is_empty())
-            .cloned()
-            .or_else(|| {
-                character
+        for scope in self.effective_priority() {
+            let hit = match scope {
+                "character" => character
+                    .accent_id
+                    .as_ref()
+                    .filter(|id| !id.trim().is_empty())
+                    .cloned(),
+                "group" => character
                     .groups
                     .iter()
-                    .find_map(|group| self.group_accent_ids.get(group).cloned())
-            })
-            .or_else(|| self.default_accent_id.clone())
+                    .find_map(|group| {
+                        self.group_accent_ids
+                            .get(group)
+                            .or_else(|| self.group_accent_ids.get(&group.to_lowercase()))
+                            .cloned()
+                    }),
+                "place" => character
+                    .place
+                    .as_ref()
+                    .filter(|p| !p.trim().is_empty())
+                    .and_then(|place| {
+                        self.place_accent_ids
+                            .get(place)
+                            .or_else(|| self.place_accent_ids.get(&place.to_lowercase()))
+                            .cloned()
+                    }),
+                _ => None,
+            };
+            if let Some(accent) = hit.filter(|id| !id.trim().is_empty()) {
+                return Some(accent);
+            }
+        }
+        self.default_accent_id.clone()
     }
 }
 
 /// A user-editable style preset stored as `accents/<id>.json`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AccentProfile {
     pub schema_version: u32,
     pub id: String,
@@ -336,6 +495,33 @@ pub struct AccentProfile {
     pub avoid_phrases: Vec<String>,
     #[serde(default)]
     pub examples: Vec<AccentExample>,
+    /// The dialect's library: how it negates, addresses, asks.
+    #[serde(default)]
+    pub grammar: Vec<String>,
+    #[serde(default)]
+    pub lexicon: Vec<LexEntry>,
+    /// Words that show a line is in this dialect; empty for formal Arabic.
+    #[serde(default)]
+    pub markers: Vec<String>,
+    /// Words that show formal Arabic or another dialect slipped in.
+    #[serde(default)]
+    pub forbidden: Vec<String>,
+}
+
+/// An English or formal Arabic word and how the dialect says it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LexEntry {
+    pub en: String,
+    pub msa: String,
+    pub to: String,
+}
+
+const EXAMPLES: usize = 6;
+const WORDS: usize = 20;
+
+fn english_words(text: &str) -> Vec<String> {
+    text.to_lowercase().split(|c: char| !c.is_ascii_alphabetic()).filter(|w| !w.is_empty()).map(str::to_owned).collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -346,6 +532,27 @@ pub struct AccentExample {
 }
 
 impl AccentProfile {
+    /// The part of the library that matters for `text` (English), small enough for any model.
+    pub fn relevant(&self, text: &str) -> Self {
+        let said = english_words(text);
+        let spaced = format!(" {} ", said.join(" "));
+        // Words in the text first, then the everyday ones at the top of the list.
+        let used = |e: &LexEntry| {
+            let word = english_words(e.en.split('(').next().unwrap_or_default()).join(" ");
+            !word.is_empty() && spaced.contains(&format!(" {word} "))
+        };
+        let mut lexicon: Vec<LexEntry> = self.lexicon.iter().filter(|e| used(e)).take(WORDS).cloned().collect();
+        let spare = WORDS.saturating_sub(lexicon.len()).min(8);
+        lexicon.extend(self.lexicon.iter().filter(|e| !used(e)).take(spare).cloned());
+        // The examples sharing most of the longer words; ties keep the file's order.
+        let wanted: std::collections::HashSet<&str> = said.iter().filter(|w| w.len() > 3).map(String::as_str).collect();
+        let mut examples: Vec<&AccentExample> = self.examples.iter().collect();
+        examples.sort_by_cached_key(|e| {
+            std::cmp::Reverse(english_words(&e.source).iter().filter(|w| wanted.contains(w.as_str())).count())
+        });
+        Self { lexicon, examples: examples.into_iter().take(EXAMPLES).cloned().collect(), ..self.clone() }
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if self.schema_version != 1 {
             return Err(format!(
@@ -371,6 +578,20 @@ impl AccentProfile {
         }
         Ok(())
     }
+}
+
+/// The presets shipped with the app, so nothing else has to list them.
+pub fn bundled_accents() -> Vec<AccentProfile> {
+    macro_rules! files {
+        ($($name:literal),*) => { [$(include_bytes!(concat!("../../../accents/", $name, ".json")).as_slice()),*] };
+    }
+    files!(
+        "egyptian_cairene", "egyptian_warm", "alexandrian", "levantine", "refined_arabic", "direct_arabic",
+        "modern_standard", "egyptian_street", "saidi", "gulf", "maghrebi_light", "classical_dramatic"
+    )
+    .iter()
+    .filter_map(|raw| load_accent_json(raw).ok())
+    .collect()
 }
 
 pub fn load_accent_json(raw: &[u8]) -> Result<AccentProfile, String> {
@@ -404,7 +625,7 @@ impl CharacterProfile {
             parts.push(accent.system_guidance.trim().to_owned());
             if !accent.preferred_phrases.is_empty() {
                 parts.push(format!(
-                    "Preferred dialect phrases: {}",
+                    "Preferred dialect phrases (only where the meaning calls for them): {}",
                     accent.preferred_phrases.join(", ")
                 ));
             }
@@ -413,6 +634,17 @@ impl CharacterProfile {
                     "Avoid dialect phrases or habits: {}",
                     accent.avoid_phrases.join(", ")
                 ));
+            }
+            if !accent.grammar.is_empty() {
+                parts.push(format!("Grammar:\n- {}", accent.grammar.join("\n- ")));
+            }
+            if !accent.lexicon.is_empty() {
+                let words: Vec<String> = accent
+                    .lexicon
+                    .iter()
+                    .map(|e| format!("{} = {}", if e.en.is_empty() { &e.msa } else { &e.en }, e.to))
+                    .collect();
+                parts.push(format!("Words of this dialect: {}", words.join("; ")));
             }
             if !accent.examples.is_empty() {
                 let examples = accent
@@ -425,12 +657,12 @@ impl CharacterProfile {
                             .filter(|n| !n.trim().is_empty())
                             .map(|n| format!(" ({})", n.trim()))
                             .unwrap_or_default();
-                        format!("{} -> {}{}", example.source, example.target, note)
+                        format!("- {} -> {}{}", example.source, example.target, note)
                     })
                     .collect::<Vec<_>>()
-                    .join("; ");
+                    .join("\n");
                 parts.push(format!(
-                    "Dialect examples (style references, do not copy blindly): {}",
+                    "Examples of this voice (imitate the style, do not copy the words):\n{}",
                     examples
                 ));
             }
@@ -498,8 +730,9 @@ mod tests {
     #[test]
     fn game_text_keeps_markup_and_placeholders_whole() {
         let out = game_text("<b>مرحبا {player}</b> (%d)", 40);
-        assert!(out.starts_with("<b>{player} ") && out.contains("</b>"), "{out}");
+        assert!(out.contains("<b>{player} ") && out.contains("</b>"), "{out}");
         assert!(out.contains("(%d)"), "{out}");
+        assert!(out.find("(%d)").unwrap() < out.find("<b>").unwrap(), "trailing token should be on visual left in RTL: {out}");
         assert!(!out.contains('م'), "letters must be joined: {out}");
         assert_eq!(game_text("Plain {x} text", 4), "Plain {x} text");
     }
@@ -544,6 +777,7 @@ mod tests {
             preferred_phrases: vec![],
             avoid_phrases: vec![],
             examples: vec![],
+            ..Default::default()
         };
         let guidance = profile.prompt_guidance(Some(&accent), Some("إسكندراني"));
         assert!(guidance.contains("Dialect/accent: إسكندراني"));
@@ -567,9 +801,10 @@ mod tests {
                 target: "مرحبا".into(),
                 note: Some("warm".into()),
             }],
+            ..Default::default()
         };
         let guidance = CharacterProfile::default().prompt_guidance(Some(&accent), None);
-        assert!(guidance.contains("Preferred dialect phrases: phrase A"));
+        assert!(guidance.contains("Preferred dialect phrases (only where the meaning calls for them): phrase A"));
         assert!(guidance.contains("Avoid dialect phrases or habits: phrase B"));
         assert!(guidance.contains("Hello -> مرحبا (warm)"));
     }
@@ -586,6 +821,7 @@ mod tests {
             preferred_phrases: vec![],
             avoid_phrases: vec![],
             examples: vec![],
+            ..Default::default()
         };
         assert!(accent.validate().is_err());
         accent.id = "valid-accent_2".into();
@@ -600,6 +836,7 @@ mod tests {
                 ("hunters".into(), "levantine".into()),
                 ("villagers".into(), "egyptian_cairene".into()),
             ]),
+            ..Default::default()
         };
         let mut character = CharacterProfile {
             groups: vec!["hunters".into()],
@@ -630,6 +867,7 @@ mod tests {
                 ("hunters".into(), "levantine".into()),
                 ("villagers".into(), "egyptian_cairene".into()),
             ]),
+            ..Default::default()
         };
         let character = CharacterProfile {
             groups: vec!["villagers".into(), "hunters".into()],
@@ -642,14 +880,58 @@ mod tests {
     }
 
     #[test]
+    fn accent_assignment_respects_custom_priority_between_character_group_and_place() {
+        let character = CharacterProfile {
+            accent_id: Some("classical_dramatic".into()),
+            groups: vec!["pirates".into()],
+            place: Some("harbor".into()),
+            ..Default::default()
+        };
+        let mut assignments = AccentAssignment {
+            default_accent_id: Some("modern_standard".into()),
+            group_accent_ids: BTreeMap::from([("pirates".into(), "egyptian_street".into())]),
+            place_accent_ids: BTreeMap::from([("harbor".into(), "alexandrian".into())]),
+            priority: vec!["character".into(), "group".into(), "place".into()],
+        };
+        assert_eq!(assignments.resolve_for(&character).as_deref(), Some("classical_dramatic"));
+
+        assignments.priority = vec!["place".into(), "group".into(), "character".into()];
+        assert_eq!(assignments.resolve_for(&character).as_deref(), Some("alexandrian"));
+
+        assignments.priority = vec!["group".into(), "place".into(), "character".into()];
+        assert_eq!(assignments.resolve_for(&character).as_deref(), Some("egyptian_street"));
+    }
+
+    #[test]
     fn bundled_accent_presets_load_and_validate() {
         for raw in [
             include_bytes!("../../../accents/alexandrian.json").as_slice(),
+            include_bytes!("../../../accents/classical_dramatic.json").as_slice(),
             include_bytes!("../../../accents/egyptian_cairene.json").as_slice(),
+            include_bytes!("../../../accents/egyptian_street.json").as_slice(),
+            include_bytes!("../../../accents/gulf.json").as_slice(),
             include_bytes!("../../../accents/levantine.json").as_slice(),
+            include_bytes!("../../../accents/maghrebi_light.json").as_slice(),
             include_bytes!("../../../accents/modern_standard.json").as_slice(),
+            include_bytes!("../../../accents/saidi.json").as_slice(),
         ] {
             assert!(load_accent_json(raw).is_ok());
         }
+        assert_eq!(bundled_accents().len(), 12);
+    }
+
+    #[test]
+    fn game_text_keeps_rtl_sentence_order_and_valid_markup_pairs() {
+        let shaped = game_text("تحتاج <b>5 عملات</b> لفتح البوابة", 0);
+        let open_pos = shaped.find("<b>").expect("<b> present");
+        let close_pos = shaped.find("</b>").expect("</b> present");
+        assert!(open_pos < close_pos, "opening tag must precede closing tag in visual stream: {shaped}");
+        let start_word = visual_line("تحتاج");
+        let end_word = visual_line("البوابة");
+        let start_pos = shaped.find(&start_word).expect("first word present");
+        let end_pos = shaped.find(&end_word).expect("last word present");
+        // In visual LTR order of an RTL sentence, the logical last word appears first (leftmost)
+        // and the logical first word appears last (rightmost).
+        assert!(end_pos < open_pos && close_pos < start_pos, "sentence order broken around tags: {shaped}");
     }
 }

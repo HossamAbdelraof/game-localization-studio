@@ -2209,6 +2209,7 @@ dependencies = [
  "game-translation-adapters",
  "game-translation-agent",
  "game-translation-catalog-core",
+ "game-translation-installer-core",
  "game-translation-lab-core",
  "game-translation-model-provider",
  "game-translation-pack",

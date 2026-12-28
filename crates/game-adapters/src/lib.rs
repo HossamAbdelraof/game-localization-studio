@@ -7,7 +7,7 @@ mod pck;
 mod renpy;
 mod rpgmaker;
 mod silksong;
-mod text;
+pub mod text;
 mod unity;
 
 pub use discover::{InstalledGame, game_title, installed_games, resolve_game_root};
@@ -86,6 +86,8 @@ pub struct Line {
     pub file: String,
     pub key: String,
     pub source: String,
+    /// Who says the line, when the game's script names them; otherwise empty.
+    pub character: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -156,7 +158,9 @@ pub fn scan(path: &Path) -> Result<GameScan, String> {
     if !languages.is_empty() {
         // Unreal menus list only shipped cultures, so prefer replacing one of them.
         let target = spare_slot(&languages).unwrap_or_else(|| "ar".into());
-        return Ok(GameScan { target, new_language: true, fonts: true, ..found(Engine::Unreal, languages) });
+        // The Arabic font goes into the mod pak, so loose `.locres` games cannot take it.
+        let fonts = languages.iter().any(|l| l.files.iter().any(|f| f.contains("::")));
+        return Ok(GameScan { target, new_language: true, fonts, ..found(Engine::Unreal, languages) });
     }
     if let Some(folder) = rpgmaker::data_folder(&root) {
         let texts = files
@@ -201,6 +205,10 @@ pub fn scan(path: &Path) -> Result<GameScan, String> {
             return Err(format!("Godot game without readable text; it has {compiled} compiled .translation files"));
         }
         return Ok(found(Engine::Godot, group(packed)));
+    }
+    // Stray JSON or INI files next to IoStore containers are not the game's text.
+    if files.iter().any(|(rel, ..)| extension(rel) == "utoc") {
+        return Err("Unreal game, but its text could not be read: it uses IoStore containers (.utoc/.ucas), which are not supported".into());
     }
     let languages = scan_loose(&root);
     if !languages.is_empty() {
@@ -322,14 +330,15 @@ fn unreal_language(path: &str) -> Option<String> {
 fn scan_unreal(files: &[(String, PathBuf, u64)]) -> (Vec<Language>, Option<String>) {
     let loose: Vec<_> = files
         .iter()
-        .filter(|(rel, ..)| extension(rel) == "locres")
+        .filter(|(rel, ..)| extension(rel) == "locres" && !rel.to_lowercase().starts_with("engine/"))
         .filter_map(|(rel, ..)| Some((unreal_language(rel)?, rel.clone())))
         .collect();
     if !loose.is_empty() {
         return (group(loose), None);
     }
     let mut note = None;
-    let mut packed = Vec::new();
+    // One copy of each virtual path: patch paks (`_P`) override, then the later name.
+    let mut packed: BTreeMap<String, ((bool, &str), String, String)> = BTreeMap::new();
     for (rel, path, size) in files {
         if extension(rel) == "utoc" {
             note.get_or_insert("it uses IoStore containers".to_owned());
@@ -338,16 +347,42 @@ fn scan_unreal(files: &[(String, PathBuf, u64)]) -> (Vec<Language>, Option<Strin
             continue;
         }
         match PakReader::open(path) {
-            Ok(pak) => packed.extend(
-                pak.entries
-                    .keys()
-                    .filter(|p| extension(p) == "locres" && !p.to_lowercase().starts_with("engine/"))
-                    .filter_map(|p| Some((unreal_language(p)?, format!("{rel}::{p}")))),
-            ),
+            Ok(pak) => {
+                let priority = (rel.to_lowercase().ends_with("_p.pak"), rel.as_str());
+                for inner in pak.entries.keys() {
+                    if extension(inner) != "locres" || inner.to_lowercase().starts_with("engine/") {
+                        continue;
+                    }
+                    let Some(code) = unreal_language(inner) else { continue };
+                    let full = virtual_path(&pak.mount_point, inner).to_lowercase();
+                    if packed.get(&full).is_none_or(|(known, ..)| *known < priority) {
+                        packed.insert(full, (priority, code, format!("{rel}::{inner}")));
+                    }
+                }
+            }
             Err(error) => note = Some(format!("{rel}: {error}")),
         }
     }
-    (group(packed), note)
+    let mut found: Vec<(String, String)> = packed.into_values().map(|(_, code, file)| (code, file)).collect();
+    found.sort_by(|a, b| a.1.cmp(&b.1));
+    (group(found), note)
+}
+
+/// Where the engine sees a pak entry.
+fn virtual_path(mount: &str, inner: &str) -> String {
+    if mount.is_empty() || mount.ends_with('/') { format!("{mount}{inner}") } else { format!("{mount}/{inner}") }
+}
+
+/// The longest folder prefix, ending in `/`, shared by every path.
+fn common_folder<'a>(paths: impl Iterator<Item = &'a String>) -> String {
+    let mut common: Option<&str> = None;
+    for path in paths {
+        let shared = common.unwrap_or(path);
+        let same = shared.bytes().zip(path.bytes()).take_while(|(a, b)| a == b).count();
+        let end = shared.as_bytes()[..same].iter().rposition(|b| *b == b'/').map_or(0, |at| at + 1);
+        common = Some(&shared[..end]);
+    }
+    common.unwrap_or_default().to_owned()
 }
 
 fn is_language_code(text: &str) -> bool {
@@ -478,10 +513,11 @@ impl<'a> Source<'a> {
 /// the language column to write in tables.
 fn convert(
     engine: Engine, file: &str, raw: &[u8], source: &str, target: &str,
+    who: &mut HashMap<String, String>,
     visit: &mut dyn FnMut(&str, &str) -> Option<String>,
 ) -> Result<Vec<u8>, String> {
     if engine == Engine::RpgMaker {
-        return rpgmaker::transform(file, raw, visit);
+        return rpgmaker::transform(file, raw, who, visit);
     }
     let packed = file.split_once("::").filter(|_| engine == Engine::Unity);
     let format = match packed {
@@ -507,11 +543,37 @@ fn files_of<'a>(scan: &'a GameScan, code: &str) -> Result<&'a [String], String> 
 }
 
 pub fn extract(scan: &GameScan, language: &str) -> Result<Vec<Line>, String> {
+    extract_report(scan, language).map(|(lines, _)| lines)
+}
+
+/// Like [`extract`], and also returns `file: reason` for every file that could
+/// not be read, so the user learns the text is incomplete.
+pub fn extract_report(scan: &GameScan, language: &str) -> Result<(Vec<Line>, Vec<String>), String> {
     let mut source = Source::new(&scan.root);
     let mut lines = Vec::new();
-    let mut last_error = None;
+    let mut skipped = Vec::new();
+    // Ren'Py tags are often defined in a script with no text of its own.
+    let mut tags = HashMap::new();
+    if scan.engine == Engine::RenPy {
+        for (rel, path, _) in walk(&scan.root, 6, &["tl", "saved", "logs", "backup"]) {
+            if rel.starts_with("game/") && extension(&rel) == "rpy" {
+                if let Ok(raw) = fs::read(path) {
+                    renpy::defines(&raw, &mut tags);
+                }
+            }
+        }
+    }
+    let actors = if scan.engine == Engine::RpgMaker {
+        rpgmaker::data_folder(&scan.root)
+            .and_then(|data| fs::read(scan.root.join(data).join("Actors.json")).ok())
+            .and_then(|raw| serde_json::from_slice(raw.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&raw)).ok())
+            .unwrap_or_default()
+    } else {
+        serde_json::Value::Null
+    };
     for file in files_of(scan, language)? {
         let mut found: Vec<(String, String)> = Vec::new();
+        let mut who: HashMap<String, String> = HashMap::new();
         let result = source.read(file).and_then(|raw| match extension(file).as_str() {
             "locres" => {
                 let table = locres::LocRes::parse(&raw)?;
@@ -519,10 +581,15 @@ pub fn extract(scan: &GameScan, language: &str) -> Result<Vec<Line>, String> {
                 Ok(())
             }
             "rpy" => {
-                found = renpy::lines(&raw);
+                for (key, text, tag) in renpy::spoken_lines(&raw) {
+                    let name = tag.strip_prefix('"').or_else(|| tags.get(&tag).map(String::as_str));
+                    // The first use of a text is the one kept below.
+                    who.entry(key.clone()).or_insert_with(|| name.unwrap_or_default().to_owned());
+                    found.push((key, text));
+                }
                 Ok(())
             }
-            _ => convert(scan.engine, file, &raw, language, language, &mut |k, t| {
+            _ => convert(scan.engine, file, &raw, language, language, &mut who, &mut |k, t| {
                 found.push((k.to_owned(), t.to_owned()));
                 None
             })
@@ -530,7 +597,7 @@ pub fn extract(scan: &GameScan, language: &str) -> Result<Vec<Line>, String> {
         });
         // One unreadable file must not hide the rest of the game's text.
         if let Err(error) = result {
-            last_error = Some(format!("{file}: {error}"));
+            skipped.push(format!("{file}: {error}"));
             continue;
         }
         let mut seen = std::collections::HashSet::new();
@@ -538,24 +605,84 @@ pub fn extract(scan: &GameScan, language: &str) -> Result<Vec<Line>, String> {
             found
                 .into_iter()
                 .filter(|(key, text)| !text.trim().is_empty() && seen.insert(key.clone()))
-                .map(|(key, source)| Line { file: file.clone(), key, source }),
+                .map(|(key, source)| {
+                    let name = who.get(&key).map(String::as_str).unwrap_or_default();
+                    let character = if scan.engine == Engine::RpgMaker { rpgmaker::speaker_name(name, &actors) } else { name.to_owned() };
+                    Line { file: file.clone(), key, source, character }
+                }),
         );
     }
     if lines.is_empty() {
-        return Err(last_error.unwrap_or_else(|| "no text was found".into()));
+        return Err(skipped.pop().unwrap_or_else(|| "no text was found".into()));
     }
-    Ok(lines)
+    Ok((lines, skipped))
 }
 
 /// Shape a translation for games that cannot do it themselves.
-fn prepare(scan: &GameScan, options: &BuildOptions, file: &str, text: &str) -> String {
+fn prepare(scan: &GameScan, options: &BuildOptions, file: &str, key: &str, text: &str) -> String {
     let Some(width) = options.shape_width else { return text.to_owned() };
     let packed = file.split_once("::").filter(|_| scan.engine == Engine::Unity);
-    let Some((_, name)) = packed else { return game_text(text, width) };
-    let sheet = if scan.detail == silksong::NAME { name.split_once('_').map_or(name, |(_, s)| s) } else { "" };
-    let width = if silksong::narrow(sheet) { width.min(24) } else { width };
-    let shaped = game_text(text, width).replace('\n', "<br>");
-    if silksong::align_right(sheet) { format!("<align=right>{shaped}</align>") } else { shaped }
+    let Some((_, name)) = packed.filter(|_| scan.detail == silksong::NAME) else { return shape_blocks(text, width) };
+    let sheet = name.split_once('_').map_or(name, |(_, s)| s);
+    let (most, right) = silksong::layout_of(sheet, key);
+    let shaped = shape_blocks(text, width.min(most)).replace('\n', "<br>");
+    // Lines with no Arabic (names kept in English) stay where the game puts them.
+    if right && shaped != text { format!("<align=right>{shaped}</align>") } else { shaped }
+}
+
+/// Shape the text between line and page breaks on its own: reordering across a
+/// break would swap the pages or lines around it.
+fn shape_blocks(text: &str, width: usize) -> String {
+    let (mut out, mut from, mut at) = (String::new(), 0, 0);
+    while at < text.len() {
+        let rest = &text[at..];
+        let tag = rest.strip_prefix('<').and_then(|r| r.find('>').map(|end| (&r[..end], end + 2)));
+        let len = if rest.starts_with('\n') {
+            1
+        } else if let Some((_, len)) = tag.filter(|(tag, _)| matches!(tag.split('=').next(), Some("br" | "br/" | "page" | "hpage"))) {
+            len
+        } else {
+            at += rest.chars().next().map_or(1, char::len_utf8);
+            continue;
+        };
+        out.push_str(&game_text(&text[from..at], width));
+        out.push_str(&text[at..at + len]);
+        at += len;
+        from = at;
+    }
+    out.push_str(&game_text(&text[from..], width));
+    out
+}
+
+/// Engines such as Godot take a catalogue's locale from its header, not its name.
+fn set_po_language(bytes: Vec<u8>, target: &str) -> Vec<u8> {
+    let Ok(text) = std::str::from_utf8(&bytes) else { return bytes };
+    let mut in_header = true;
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        in_header &= !line.trim().is_empty();
+        if in_header && line.trim_start().starts_with("\"Language:") {
+            let end = &line[line.trim_end_matches(['\r', '\n']).len()..];
+            out.push_str(&format!("\"Language: {}\\n\"{end}", target.replace('-', "_")));
+        } else {
+            out.push_str(line);
+        }
+    }
+    out.into_bytes()
+}
+
+/// Whether the replaced language has its own copy of this source file.
+fn has_twin(file: &str, target: &str, replaced: &[String]) -> bool {
+    let twin = match file.split_once("::") {
+        Some((archive, inner)) => match asset_language(inner).or_else(|| language_span(inner)) {
+            Some((start, end)) => format!("{archive}::{}{target}{}", &inner[..start], &inner[end..]),
+            None => file.to_owned(),
+        },
+        None => replace_language(file, target),
+    };
+    // Unreal culture folders are not named like Unity assets.
+    let culture = unreal_language(file).map(|code| file.replacen(&format!("/{code}/"), &format!("/{target}/"), 1));
+    replaced.iter().any(|known| *known == twin || Some(known) == culture.as_ref())
 }
 
 /// Build the translated game files in memory.
@@ -570,7 +697,7 @@ pub fn build(
     }
     let mut by_file: HashMap<&str, HashMap<&str, String>> = HashMap::new();
     for ((file, key), text) in translations.iter().filter(|(_, text)| !text.trim().is_empty()) {
-        by_file.entry(file).or_default().insert(key, prepare(scan, options, file, text));
+        by_file.entry(file).or_default().insert(key, prepare(scan, options, file, key, text));
     }
     if scan.engine == Engine::RenPy {
         let texts: BTreeMap<&str, String> = by_file.into_values().flatten().collect();
@@ -579,16 +706,37 @@ pub fn build(
     let mut source = Source::new(&scan.root);
     let mut outputs = Vec::new();
     let mut packed: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    let mut pak_home = None;
+    let mut pak_home: Option<String> = None;
+    let mut mounts = Vec::new();
     let mut edits: BTreeMap<&str, HashMap<String, Vec<u8>>> = BTreeMap::new();
+    // Replacing a shipped language: files with no translated line must show the
+    // source text there too, not the replaced language.
+    let replaced: &[String] = if target != options.source_lang { files_of(scan, target).unwrap_or_default() } else { &[] };
+    let silksong = scan.detail == silksong::NAME;
+    let none = HashMap::new();
+    let mut translated = false;
     for file in files_of(scan, options.source_lang)? {
-        let Some(updates) = by_file.get(file.as_str()) else { continue };
+        let found = by_file.get(file.as_str());
+        translated |= found.is_some();
+        // The language's name in the settings menu.
+        let title = (silksong && target != options.source_lang && file.ends_with("_MainMenu"))
+            .then(|| found.cloned().unwrap_or_default())
+            .map(|mut lines| { lines.entry("LANG_CURRENT").or_insert_with(|| "Arabic".to_owned()); lines });
+        let updates = match (&title, found) {
+            (Some(lines), _) => lines,
+            (None, Some(lines)) => lines,
+            (None, None) if has_twin(file, target, replaced) => &none,
+            (None, None) => continue,
+        };
         let raw = source.read(file)?;
-        let bytes = match extension(file).as_str() {
+        let mut bytes = match extension(file).as_str() {
             "locres" => locres::LocRes::parse(&raw)?.rebuild(updates),
-            _ => convert(scan.engine, file, &raw, options.source_lang, target, &mut |key, _| updates.get(key).cloned())?,
+            _ => convert(scan.engine, file, &raw, options.source_lang, target, &mut HashMap::new(), &mut |key, _| updates.get(key).cloned())?,
         };
         let whole_table = in_table("csv", &raw, options.source_lang);
+        if target != options.source_lang && target != "default" && (extension(file) == "po" || text::sniff(&String::from_utf8_lossy(&raw)) == Some("po")) {
+            bytes = set_po_language(bytes, target);
+        }
         if let Some((archive, inner)) = file.split_once("::").filter(|_| scan.engine != Engine::Unreal) {
             let span = if scan.engine == Engine::Unity { asset_language(inner) } else { language_span(inner) };
             let name = match span {
@@ -598,17 +746,27 @@ pub fn build(
             edits.entry(archive).or_default().insert(name, bytes);
         } else if let Some((pak, inner)) = file.split_once("::") {
             let folder = pak.rsplit_once('/').map_or("", |(folder, _)| folder);
-            pak_home = Some((folder.to_owned(), source.paks[pak].mount_point.clone()));
+            // The shallowest pak folder is the game's own `Paks`.
+            let depth = |f: &str| f.matches('/').count();
+            if pak_home.as_deref().is_none_or(|home| depth(folder) < depth(home)) {
+                pak_home = Some(folder.to_owned());
+            }
+            let mount = source.paks[pak].mount_point.clone();
             let mut parts: Vec<&str> = inner.split('/').collect();
             let culture = parts.len().checked_sub(2).ok_or("unexpected locres path")?;
             parts[culture] = target;
-            packed.insert(parts.join("/"), bytes);
+            packed.insert(virtual_path(&mount, &parts.join("/")), bytes);
+            mounts.push(virtual_path(&mount, ""));
         } else {
             let path = if scan.engine == Engine::Unreal {
                 let (folder, name) = file.rsplit_once('/').ok_or("unexpected locres path")?;
                 let (parent, _) = folder.rsplit_once('/').ok_or("unexpected locres path")?;
                 format!("{parent}/{target}/{name}")
-            } else if whole_table || scan.engine == Engine::RpgMaker {
+            } else if whole_table
+                || scan.engine == Engine::RpgMaker
+                // A game that takes no new language would never load `name_default.json`.
+                || (!scan.new_language && language_span(file).is_none())
+            {
                 file.clone()
             } else {
                 replace_language(file, target)
@@ -617,12 +775,16 @@ pub fn build(
             outputs.push(OutputFile { path, original, bytes });
         }
     }
-    if let Some((folder, mount)) = pak_home {
+    if let Some(folder) = pak_home {
         if let Some(font) = options.font {
-            for path in compact_fonts(&scan.root.join(&folder)) {
-                packed.insert(path, font.to_vec());
+            for (mount, path) in compact_fonts(&scan.root.join(&folder)) {
+                packed.insert(virtual_path(&mount, &path), font.to_vec());
+                mounts.push(virtual_path(&mount, ""));
             }
         }
+        let mount = common_folder(mounts.iter());
+        let packed: BTreeMap<String, Vec<u8>> =
+            packed.into_iter().map(|(path, bytes)| (path[mount.len()..].to_owned(), bytes)).collect();
         outputs.push(OutputFile {
             path: format!("{folder}/~mods/{MOD_PAK}").trim_start_matches('/').to_owned(),
             original: None,
@@ -639,7 +801,7 @@ pub fn build(
         };
         outputs.push(OutputFile { path: archive.to_owned(), original: Some(original), bytes });
     }
-    if outputs.is_empty() {
+    if outputs.is_empty() || !translated {
         return Err("there are no translated lines to build".into());
     }
     if let Some(font) = options.font {
@@ -660,9 +822,11 @@ pub fn build(
 
 /// Latin UI fonts small enough to be safely replaced; large ones are the
 /// engine's CJK and fallback fonts.
-fn compact_fonts(paks: &Path) -> Vec<String> {
-    const KEEP: [&str; 8] = [
+fn compact_fonts(paks: &Path) -> Vec<(String, String)> {
+    const KEEP: [&str; 14] = [
         "arialuni", "droidsans", "mxianghehei", "seolsans", "tazugane", "notosans", "notonaskh", "fallback",
+        // Button prompts and icons drawn as glyphs.
+        "icon", "button", "glyph", "symbol", "controller", "keyboard",
     ];
     let Ok(items) = fs::read_dir(paks) else { return Vec::new() };
     items
@@ -670,15 +834,18 @@ fn compact_fonts(paks: &Path) -> Vec<String> {
         .map(|i| i.path())
         .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pak")))
         .filter_map(|p| PakReader::open(&p).ok())
-        .flat_map(|pak| pak.entries)
-        .filter(|(path, entry)| {
+        .flat_map(|pak| {
+            let mount = pak.mount_point;
+            pak.entries.into_iter().map(move |(path, entry)| (mount.clone(), path, entry))
+        })
+        .filter(|(_, path, entry)| {
             let lower = path.to_lowercase();
             lower.ends_with(".ufont")
                 && !lower.starts_with("engine/")
                 && !KEEP.iter().any(|k| lower.contains(k))
                 && (10_000..=1_500_000).contains(&entry.uncompressed_size)
         })
-        .map(|(path, _)| path)
+        .map(|(mount, path, _)| (mount, path))
         .collect()
 }
 
@@ -711,9 +878,16 @@ pub fn outputs_from_files(
         let backup = originals.and_then(|dir| {
             fs::read(dir.join(&relative)).or_else(|_| fs::read(dir.join(&name))).ok()
         });
+        // Only mod folders are certainly additions; anything else already in the
+        // game needs its original, or the pack would carry the game's own asset.
+        let added = relative.split('/').any(|part| part.eq_ignore_ascii_case("~mods"))
+            || relative.to_lowercase().starts_with("game/tl/");
         let original = match backup {
             Some(bytes) => Some(bytes),
-            None if path.starts_with(&root) => None,
+            None if path.starts_with(&root) && added => None,
+            None if path.starts_with(&root) => {
+                return Err(format!("{name} is inside the game folder; choose the folder that holds its original copy"));
+            }
             None => Some(fs::read(root.join(&relative)).map_err(|e| e.to_string())?),
         };
         if original.as_deref() == Some(&bytes) {

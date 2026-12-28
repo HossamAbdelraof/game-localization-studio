@@ -1,11 +1,435 @@
 {
-  "schema_version": 1,
-  "id": "alexandrian",
-  "name": "إسكندراني",
-  "locale": "ar-EG",
-  "summary": "مصري ساحلي خفيف دون اصطناع مفردات محلية.",
-  "system_guidance": "استخدم مصرياً ساحلياً هادئاً وواضحاً. أضف نكهة إسكندرانية خفيفة فقط عند ملاءمتها؛ لا تستخدم مفردات محلية نادرة أو كاريكاتورية.",
-  "preferred_phrases": [],
-  "avoid_phrases": ["المبالغة في اللهجة", "التشكيل الكامل"],
-  "examples": []
+ "schema_version": 1,
+ "id": "alexandrian",
+ "name": "إسكندراني / بحراوي",
+ "locale": "ar-EG",
+ "summary": "للقراصنة والبحارة والصيادين واللصوص.",
+ "system_guidance": "مصري إسكندراني بحراوي بنكهة أهل المينا والمراكب: حيوي وخشن شوية بس مفهوم. نادِ السامع (يا ريس، يا بنت البر، يا آنسة) وقول: أوي، خالص، أهي، دول، مراكب.",
+ "preferred_phrases": [
+  "يا ريس",
+  "أوي",
+  "خالص"
+ ],
+ "avoid_phrases": [
+  "المبالغة في اللهجة",
+  "الألفاظ الخادشة",
+  "التشكيل"
+ ],
+ "examples": [
+  {
+   "source": "Hoy, landcrawler! If ye be wantin’ to cross the brine, share some of yer holy rosaries with me!",
+   "target": "هوي يا بنت البر! لو عايزة تعبري المية المالحة، شاركيني بشوية من روزاريز بتاعتك المقدسة!",
+   "note": "reference"
+  },
+  {
+   "source": "Stayin’ a little longer, then? Alright. I’ll wait here for ye, but don’t be too long about yer business.",
+   "target": "لسه هتقعدي شوية كمان؟ ماشي يا ريسة. هستناكي هنا، بس ما تتأخريش في مشاويرك.",
+   "note": "reference"
+  },
+  {
+   "source": "A nice round crusty, this one. Gleaming it be, and heavy with the past.",
+   "target": "تحفة صدفية مدورة وحلوة دي. بتلمع أهي، وتقيلة بذكريات الماضي.",
+   "note": "reference"
+  },
+  {
+   "source": "The drink here be nearly poisonous. The food be rank and scarce.",
+   "target": "الشراب هنا يكاد يكون سم. والأكل عفان وشحيح.",
+   "note": "reference"
+  },
+  {
+   "source": "Ye be comin’ in here to snatch me up...  to be devourin’ me! Have mercy, ye hungry wee fiend!",
+   "target": "جاية هنا عشان تخطفيني... وتاكليني! ارحميني يا شيطانة يا جعانة!",
+   "note": "reference"
+  },
+  {
+   "source": "Me wares... ye be wantin’ to see me crusties, then? Me precious crusties?",
+   "target": "بضاعتي... قصدك عايزة تشوفي تحفي الصدفية؟ حاجاتي الغالية؟",
+   "note": "reference"
+  },
+  {
+   "source": "Sad to see what’s become of this once welcomin’ place. The light’s warm, sure, but the mood’s turned chill.",
+   "target": "يوجع القلب تشوفي اللي حصل للمكان الدافي المرحب ده. النور لسه دافي آه، بس الجو قلب ساقعة وغم.",
+   "note": "reference"
+  },
+  {
+   "source": "The swill here’s thin, but its all that’s left. We won’t be servin’ better. Hows ‘bout I pour ye a shell?",
+   "target": "الشراب هنا خفيف ومغشوش، بس ده كل اللي فاضل. مش هنقدم أحسن من كده. إيه رأيك أصبلك صدفة؟",
+   "note": "reference"
+  },
+  {
+   "source": "Ahh, hunger ye fer me crusties, wee beastie? Flush with ‘em I be, now them nasty hookers is chased away!",
+   "target": "آه، جعانة وجاية تاخدي تحفي الصدفية يا وحشة يا صغيرة؟ مليان منها أنا دلوقتي، بعد ما المجرمين أم خطاف دول انطردوا بعيد!",
+   "note": "reference"
+  },
+  {
+   "source": "It’d be a long trip, and I’ll need your guidance, but I’ll take ye, if the price is right.",
+   "target": "دي رحلة طويلة، وهحتاج إرشادك فيها، بس هاخدك يا ريسة، لو التمن يرضيني.",
+   "note": "reference"
+  },
+  {
+   "source": "Course, if yer wishin’ ta journey that far, we’d first be needing a hefty stock of supplies from the bay.",
+   "target": "طبعا، لو ناوية تسافري كل المسافة دي، هنحتاج الأول تموين تقيل من المؤن من باي.",
+   "note": "reference"
+  },
+  {
+   "source": "No bugs comin’ to these tall rocks no more, mostly on account o’all them sharp-spiked shells crustin’ up the cracks.",
+   "target": "ما بقاش فيه حشرات بتيجي للصخور العالية دي، وغالبا بسبب كل الأصداف ذات الأشواك الحادة اللي مغطية الشقوق.",
+   "note": "reference"
+  },
+  {
+   "source": "Still, there be pearls here waitin’ to find, if yer willin’ to pry.",
+   "target": "برضه، لسه فيه لآلئ هنا مستنية اللي يلاقيها، لو عندك جراءة تفتحيها.",
+   "note": "reference"
+  },
+  {
+   "source": "Just be watchin’ yerself! If yer wantin’ pearls ye’ll be crackin’ clams, and some won’t be happy to part with their prize.",
+   "target": "بس خدي بالك على نفسك! لو عايزة لآلئ هتضطري تكسري المحار، وفيه محار مش هيرضى يفرط في جايزته بالساهل.",
+   "note": "reference"
+  },
+  {
+   "source": "Whole thing was extra cause for celebration! And if there’s good plunder in it for you then all the better.",
+   "target": "اللي حصل كله كان سبب زيادة للفرحة! ولو لقيتي فيها غنيمة حلوة ليكي يبقى خير وبركة.",
+   "note": "reference"
+  },
+  {
+   "source": "Think so, do ye? Harr! There be more dangers out there than just scourers! Storms, sea monsters, an’ even worse!",
+   "target": "تفتكري كده؟ هاه! فيه أخطار بره أكتر من مجرد الناهبين! عواصف، ووحوش بحرية، واللي ألعن من كده كمان!",
+   "note": "reference"
+  },
+  {
+   "source": "For the right price, I could take ye, though we’ll needs ta be mighty careful on approach.",
+   "target": "لو السعر يظبط، أقدر أخدك، بس هنحتاج نبقى حذرين أوي وإحنا بنقرب.",
+   "note": "reference"
+  },
+  {
+   "source": "Aye, aye! Ye be a brave one, ‘specially fer a landcrawler. Such courage’s fairly got the salt sizzlin’ in me belly!",
+   "target": "علم يا ريسة! إنتي شجاعة بجد، خصوصا على بنت بر زيك. شجاعتك دي خلت الملح يغلي في بطني!",
+   "note": "reference"
+  },
+  {
+   "source": "Those reelers claimed to have discovered means to cast their lines close besides the isle, deep in the thick o’ the storms.",
+   "target": "الصيادين دول قالوا إنهم لقوا طريقة يرموا بيها خيوطهم قريب جنب الجزيرة، جوا قلب العواصف التقيلة.",
+   "note": "reference"
+  },
+  {
+   "source": "I did see their craft, recent even, spied it from up here, driftin’ with the currents.",
+   "target": "وشوفت مركبهم، قريب كمان، لمحتها من هنا فوق، بتتجر مع التيارات.",
+   "note": "reference"
+  },
+  {
+   "source": "Those reelers be out there, waitin’. Travel out seaward, away from here. Ye’ll find ‘em close below the storm isle.",
+   "target": "الصيادين دول بره هناك، مستنيين. سافري ناحية البحر، بعيد عن هنا. هتلاقيهم قريب تحت جزيرة العاصفة.",
+   "note": "reference"
+  },
+  {
+   "source": "I’ll be wishin’ dear on their safe fate, though I ain’t naive to the chance of less fortunate outcomes.",
+   "target": "بتمنى من قلبي يكون مصيرهم سليم، مع إني مش ساذج عن احتمال النهايات اللي أقل حظا.",
+   "note": "reference"
+  },
+  {
+   "source": "Won’t be an easy passage, but I be game if ye be. Sling me the word and we’ll be away.",
+   "target": "مش هتكون سكة سهلة، بس أنا قدها لو إنتي قدها. اديني الكلمة وهنبحر طوالي.",
+   "note": "reference"
+  },
+  {
+   "source": "That a single bug could achieve so much... Makes us think on our own actions, or lack of’em, if ye know what I mean...",
+   "target": "إن حشرة واحدة تقدر تحقق كل ده... بيخلينا نفكر في أفعالنا إحنا، أو قلة حيلتنا، لو فاهمة قصدي...",
+   "note": "reference"
+  },
+  {
+   "source": "Mighty glad we are that ye chose to trek our waters, and worth sayin’ yer always welcome here with us.",
+   "target": "مبسوطين أوي إنك اخترتي تعبري مياهنا، ولازم أقولك إنك دايما مرحب بيكي هنا معانا.",
+   "note": "reference"
+  }
+ ],
+ "grammar": [
+  "النفي: (مش) للأسماء والصفات، و(ما...ش) للأفعال: ما أعرفش، مش فاهم.",
+  "المستقبل: (هـ) قبل الفعل: هروح، هتشوفي.",
+  "المضارع المستمر: (بـ): بيشتغل، بتعملي.",
+  "السؤال في آخر الجملة غالبا: رايحة فين؟ عملت كده ليه؟",
+  "مخاطبة المؤنث: الفعل بالياء (روحي، بصي)، والمذكر بدونها، والجمع بالواو (روحوا).",
+  "الإشارة بعد الاسم: المكان ده، الحاجة دي، الناس دول.",
+  "الضمائر: أنا، إنت، إنتي، إحنا، إنتوا، هم."
+ ],
+ "lexicon": [
+  {
+   "en": "now",
+   "msa": "الآن",
+   "to": "دلوقتي"
+  },
+  {
+   "en": "what",
+   "msa": "ماذا",
+   "to": "إيه"
+  },
+  {
+   "en": "why",
+   "msa": "لماذا",
+   "to": "ليه"
+  },
+  {
+   "en": "how",
+   "msa": "كيف",
+   "to": "إزاي"
+  },
+  {
+   "en": "where",
+   "msa": "أين",
+   "to": "فين"
+  },
+  {
+   "en": "when",
+   "msa": "متى",
+   "to": "امتى"
+  },
+  {
+   "en": "who",
+   "msa": "من",
+   "to": "مين"
+  },
+  {
+   "en": "not",
+   "msa": "ليس",
+   "to": "مش"
+  },
+  {
+   "en": "want",
+   "msa": "أريد",
+   "to": "عايز"
+  },
+  {
+   "en": "you want",
+   "msa": "تريد",
+   "to": "عايز"
+  },
+  {
+   "en": "this",
+   "msa": "هذا",
+   "to": "ده"
+  },
+  {
+   "en": "this (f.)",
+   "msa": "هذه",
+   "to": "دي"
+  },
+  {
+   "en": "these",
+   "msa": "هؤلاء",
+   "to": "دول"
+  },
+  {
+   "en": "here",
+   "msa": "هنا",
+   "to": "هنا"
+  },
+  {
+   "en": "there",
+   "msa": "هناك",
+   "to": "هناك"
+  },
+  {
+   "en": "good",
+   "msa": "جيد",
+   "to": "كويس"
+  },
+  {
+   "en": "very",
+   "msa": "جدا",
+   "to": "أوي"
+  },
+  {
+   "en": "much",
+   "msa": "كثير",
+   "to": "كتير"
+  },
+  {
+   "en": "little",
+   "msa": "قليل",
+   "to": "شوية"
+  },
+  {
+   "en": "also",
+   "msa": "أيضا",
+   "to": "كمان"
+  },
+  {
+   "en": "like",
+   "msa": "مثل",
+   "to": "زي"
+  },
+  {
+   "en": "also so",
+   "msa": "لذلك",
+   "to": "عشان كده"
+  },
+  {
+   "en": "because",
+   "msa": "لأن",
+   "to": "عشان"
+  },
+  {
+   "en": "will",
+   "msa": "سوف",
+   "to": "هـ"
+  },
+  {
+   "en": "go",
+   "msa": "اذهب",
+   "to": "روح"
+  },
+  {
+   "en": "come",
+   "msa": "تعال",
+   "to": "تعالى"
+  },
+  {
+   "en": "look",
+   "msa": "انظر",
+   "to": "بص"
+  },
+  {
+   "en": "see",
+   "msa": "أرى",
+   "to": "شايف"
+  },
+  {
+   "en": "give me",
+   "msa": "أعطني",
+   "to": "هات"
+  },
+  {
+   "en": "take",
+   "msa": "خذ",
+   "to": "خد"
+  },
+  {
+   "en": "do",
+   "msa": "أفعل",
+   "to": "أعمل"
+  },
+  {
+   "en": "can",
+   "msa": "أستطيع",
+   "to": "أقدر"
+  },
+  {
+   "en": "must",
+   "msa": "يجب",
+   "to": "لازم"
+  },
+  {
+   "en": "nothing",
+   "msa": "لا شيء",
+   "to": "ولا حاجة"
+  },
+  {
+   "en": "something",
+   "msa": "شيء",
+   "to": "حاجة"
+  },
+  {
+   "en": "someone",
+   "msa": "أحد",
+   "to": "حد"
+  },
+  {
+   "en": "still",
+   "msa": "ما زلت",
+   "to": "لسه"
+  },
+  {
+   "en": "just",
+   "msa": "فقط",
+   "to": "بس"
+  },
+  {
+   "en": "again",
+   "msa": "مرة أخرى",
+   "to": "تاني"
+  },
+  {
+   "en": "together",
+   "msa": "معا",
+   "to": "مع بعض"
+  },
+  {
+   "en": "today",
+   "msa": "اليوم",
+   "to": "النهارده"
+  },
+  {
+   "en": "little one",
+   "msa": "صغيرة",
+   "to": "صغيرة"
+  },
+  {
+   "en": "climb",
+   "msa": "تسلق",
+   "to": "اطلع"
+  },
+  {
+   "en": "sleep",
+   "msa": "نام",
+   "to": "نام"
+  },
+  {
+   "en": "find",
+   "msa": "أجد",
+   "to": "ألاقي"
+  },
+  {
+   "en": "drink",
+   "msa": "اشرب",
+   "to": "اشرب"
+  },
+  {
+   "en": "friend",
+   "msa": "صديقي",
+   "to": "يا صاحبي"
+  }
+ ],
+ "markers": [
+  "مش",
+  "إيه",
+  "ده",
+  "دي",
+  "دول",
+  "دلوقتي",
+  "عشان",
+  "عايز",
+  "عايزة",
+  "كده",
+  "أوي",
+  "ليه",
+  "فين",
+  "إزاي",
+  "إحنا",
+  "اللي",
+  "أهو",
+  "كمان",
+  "لسه",
+  "بتاع"
+ ],
+ "forbidden": [
+  "سوف",
+  "لماذا",
+  "ماذا",
+  "ليس",
+  "ليست",
+  "الذي",
+  "التي",
+  "الذين",
+  "هؤلاء",
+  "أولئك",
+  "الآن",
+  "ذلك",
+  "تلك",
+  "هلق",
+  "هون",
+  "شو",
+  "وش",
+  "الحين",
+  "بدي",
+  "هيك"
+ ]
 }

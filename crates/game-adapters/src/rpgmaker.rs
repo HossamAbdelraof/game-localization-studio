@@ -2,7 +2,7 @@
 use crate::fs_bytes;
 use game_translation_pack::OutputFile;
 use serde_json::Value;
-use std::path::Path;
+use std::{collections::HashMap, path::Path};
 
 const DATABASE: [&str; 7] =
     ["Actors.json", "Classes.json", "Items.json", "Skills.json", "Weapons.json", "Armors.json", "Enemies.json"];
@@ -34,12 +34,23 @@ fn items<'a>(value: Option<&'a mut Value>) -> impl Iterator<Item = (usize, &'a m
     value.and_then(Value::as_array_mut).into_iter().flatten().enumerate()
 }
 
-fn commands(list: Option<&mut Value>, prefix: &str, visit: &mut Visit) {
+/// `who` receives the message header's speaker for each dialogue key under it.
+fn commands(list: Option<&mut Value>, prefix: &str, who: &mut HashMap<String, String>, visit: &mut Visit) {
+    let mut speaker = String::new();
     for (index, command) in items(list) {
         let key = format!("{prefix}.cmd_{index}");
-        match command["code"].as_u64() {
+        let code = command["code"].as_u64();
+        if code != Some(401) {
+            speaker = command["parameters"][4].as_str().filter(|_| code == Some(101)).unwrap_or_default().to_owned();
+        }
+        match code {
             // Dialogue and scrolling text.
-            Some(401 | 405) => edit(command.pointer_mut("/parameters/0"), &key, visit),
+            Some(401 | 405) => {
+                if !speaker.is_empty() {
+                    who.insert(key.clone(), speaker.clone());
+                }
+                edit(command.pointer_mut("/parameters/0"), &key, visit);
+            }
             Some(102) => {
                 for (choice, text) in items(command.pointer_mut("/parameters/0")) {
                     edit(Some(text), &format!("{key}.choice_{choice}"), visit);
@@ -52,13 +63,15 @@ fn commands(list: Option<&mut Value>, prefix: &str, visit: &mut Visit) {
     }
 }
 
-fn pages(event: &mut Value, prefix: &str, visit: &mut Visit) {
+fn pages(event: &mut Value, prefix: &str, who: &mut HashMap<String, String>, visit: &mut Visit) {
     for (index, page) in items(event.get_mut("pages")) {
-        commands(page.get_mut("list"), &format!("{prefix}.p_{index}"), visit);
+        commands(page.get_mut("list"), &format!("{prefix}.p_{index}"), who, visit);
     }
 }
 
-pub(crate) fn transform(file: &str, raw: &[u8], visit: &mut Visit) -> Result<Vec<u8>, String> {
+pub(crate) fn transform(
+    file: &str, raw: &[u8], who: &mut HashMap<String, String>, visit: &mut Visit,
+) -> Result<Vec<u8>, String> {
     let name = file.rsplit('/').next().unwrap_or(file);
     let raw = raw.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(raw);
     let mut data: Value = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
@@ -72,18 +85,24 @@ pub(crate) fn transform(file: &str, raw: &[u8], visit: &mut Visit) -> Result<Vec
         for (key, message) in data.pointer_mut("/terms/messages").and_then(Value::as_object_mut).into_iter().flatten() {
             edit(Some(message), &format!("terms.messages.{key}"), visit);
         }
+        for list in ["skillTypes", "weaponTypes", "armorTypes", "equipTypes", "elements"] {
+            for (index, name) in items(data.get_mut(list)) {
+                edit(Some(name), &format!("{list}.{index}"), visit);
+            }
+        }
+        edit(data.get_mut("currencyUnit"), "currencyUnit", visit);
     } else if name.starts_with("Map") {
         edit(data.get_mut("displayName"), "displayName", visit);
         for (_, event) in items(data.get_mut("events")) {
             let prefix = format!("ev_{}", event["id"]);
-            pages(event, &prefix, visit);
+            pages(event, &prefix, who, visit);
         }
     } else {
         for (_, item) in items(Some(&mut data)) {
             let id = item["id"].clone();
             match name {
-                "CommonEvents.json" => commands(item.get_mut("list"), &format!("ce_{id}"), visit),
-                "Troops.json" => pages(item, &format!("tr_{id}"), visit),
+                "CommonEvents.json" => commands(item.get_mut("list"), &format!("ce_{id}"), who, visit),
+                "Troops.json" => pages(item, &format!("tr_{id}"), who, visit),
                 _ => {
                     for field in ["name", "nickname", "profile", "description", "message1", "message2", "message3", "message4"] {
                         edit(item.get_mut(field), &format!("id_{id}.{field}"), visit);
@@ -93,6 +112,16 @@ pub(crate) fn transform(file: &str, raw: &[u8], visit: &mut Visit) -> Result<Vec
         }
     }
     serde_json::to_vec(&data).map_err(|e| e.to_string())
+}
+
+/// Turns a header that is only `\N[2]` into that actor's name; other control codes name nobody.
+pub(crate) fn speaker_name(header: &str, actors: &Value) -> String {
+    let actor = header.strip_prefix("\\N[").or_else(|| header.strip_prefix("\\n[")).and_then(|h| h.strip_suffix(']'));
+    let name = match actor.and_then(|id| id.parse::<usize>().ok()) {
+        Some(id) => actors[id]["name"].as_str().unwrap_or_default(),
+        None => header,
+    };
+    if name.contains('\\') { String::new() } else { name.trim().to_owned() }
 }
 
 /// MV names its font in `gamefont.css`, MZ in `System.json`.

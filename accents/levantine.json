@@ -1,11 +1,451 @@
 {
-  "schema_version": 1,
-  "id": "levantine",
-  "name": "شامي مبسط",
-  "locale": "ar-LB",
-  "summary": "شامي مفهوم لجمهور عربي واسع.",
-  "system_guidance": "اكتب بلهجة شامية مبسطة وطبيعية، ووازن بين المحكية والوضوح العربي العام. حافظ على شخصية المتحدث ولا تخلط اللهجات.",
-  "preferred_phrases": [],
-  "avoid_phrases": ["التعابير المحلية شديدة الخصوصية", "التشكيل الكامل"],
-  "examples": []
+ "schema_version": 1,
+ "id": "levantine",
+ "name": "شامي مرح",
+ "locale": "ar-LB",
+ "summary": "للقافلة والسيرك والرحالة، وللدراويش والعلماء غريبي الأطوار.",
+ "system_guidance": "شامي مرح ومفهوم: هون، هلق، رح، عم، قديش، كتير، هاد. للغريبي الأطوار اسمح بالتكرار والحماس. لا تخلط معه المصري.",
+ "preferred_phrases": [
+  "هلق",
+  "قديش",
+  "يا رفيقتي"
+ ],
+ "avoid_phrases": [
+  "المفردات المصرية",
+  "التعابير المحلية شديدة الخصوصية",
+  "التشكيل"
+ ],
+ "examples": [
+  {
+   "source": "We will camp here a time before moving onward.",
+   "target": "رح نخيم هون فترة قبل ما نكمل طريقنا.",
+   "note": "reference"
+  },
+  {
+   "source": "Excellent, excellent! Let us make preparations and be off without delay!",
+   "target": "ممتاز، ممتاز! خلينا نتجهز ونمشي فورا بدون تأخير!",
+   "note": "reference"
+  },
+  {
+   "source": "You keep the berries to yourself? All for you? Promise breaker!",
+   "target": "محتفظة بالتوت لنفسك؟ كله إلك لحالك؟ ناكثة العهد!",
+   "note": "reference"
+  },
+  {
+   "source": "Assistant! Have you come to refill your reserve of Plasmium?",
+   "target": "يا مساعدتي! جاية تعبي مخزونك من بلازميوم؟",
+   "note": "reference"
+  },
+  {
+   "source": "If even one can become it... a source... then all may soon be saved...",
+   "target": "لو واحد بس قدر يصير هو... المصدر... فكلنا قريبا رح ننجو...",
+   "note": "reference"
+  },
+  {
+   "source": "So such a place is truly true! Many marvels lurk in the darkness around us.",
+   "target": "يعني المكان ده طلع حقيقة بجد! عجائب كتير مستخبية في الضلمة حوالينا.",
+   "note": "reference"
+  },
+  {
+   "source": "Ohhhhh... Assistant? Is that you?... You return at last, my friend?",
+   "target": "أوووه... يا مساعدتي؟ هاد إنتي؟... رجعتي أخيرا، يا صديقتي؟",
+   "note": "reference"
+  },
+  {
+   "source": "Plasmium?.. Yes... Assistant...  A wonderful thing we become. The substance, our great research... We have progressed.",
+   "target": "اسمها بلازميوم؟... أيوه... يا مساعدتي... شي عجيب عم نصير. هالمادة، بحثنا العظيم... إحنا تقدمنا.",
+   "note": "reference"
+  },
+  {
+   "source": "You mistake... Assistant... The research must continue. The cause is too great. Soon... I shall become a source.",
+   "target": "إنتي غلطانة... يا مساعدتي... البحث لازم يكمل. القضية أكبر بكتير. قريبا... رح أصير أنا مصدر.",
+   "note": "reference"
+  },
+  {
+   "source": "Ahh yes! So you are aware of the miraculous substance! A wonder beyond wonders, miracle made material!",
+   "target": "آه تمام! يعني بتعرفي هالمادة المعجزة! يا عيني شو هالعجيبة، معجزة صارت شي ملموس!",
+   "note": "reference"
+  },
+  {
+   "source": "Ahh yes! So this miraculous substance intrigues you too! A wonder beyond wonders, miracle made material!",
+   "target": "آه تمام! يعني هالمادة المعجزة شدت انتباهك إنتي التانية! يا عيني شو هالعجيبة، معجزة صارت شي ملموس!",
+   "note": "reference"
+  },
+  {
+   "source": "You visited the first facility? It is a mighty honour, indeed! Only the most learned of us were allowed to step there.",
+   "target": "زرتي المنشأة الأولى؟ يا عيني، هاد شرف كبير والله! بس أعلم العلماء فينا كان مسموح إلهم يدخلوا لهناك.",
+   "note": "reference"
+  },
+  {
+   "source": "Mm. Mmm! Who is it? An intruder! Terrible! To interrupt a humble druid as they work!",
+   "target": "همم. هممم! مين هون؟ متطفلة؟ يا للمصيبة! عم تقاطعي درويش مسكين بنص شغله!",
+   "note": "reference"
+  },
+  {
+   "source": "What? Laughter? No idea what you mean. Nonsense!",
+   "target": "شو؟ ضحك؟ ما بعرف عن شو عم تحكي. كلام فاضي!",
+   "note": "reference"
+  },
+  {
+   "source": "Ohh, the world trembles! But we can hear it... beating steady... beating free...",
+   "target": "أوه، العالم عم يرجف! بس قادرين نسمعه... عم ينبض بثبات... عم ينبض بحرية...",
+   "note": "reference"
+  },
+  {
+   "source": "Common!? No. No... Special. Cherished. Only a druid knows it! The berries bright! For my wish. My wish so dear!",
+   "target": "عادية!؟ لأ. لأ... مميزة. غالية. بس الدرويش بيعرف قيمتها! التوت اللماع! لأمنيتي. أمنيتي الغالية كتير!",
+   "note": "reference"
+  },
+  {
+   "source": "You’re here, in here, so why did you send you? Hm? Did you hear my wish? Granter of wishes? You?",
+   "target": "إنتي هون، جوا هون، ليش بعتتي حالك؟ همم؟ سمعتي أمنيتي؟ محققة الأمنيات؟ إنتي؟",
+   "note": "reference"
+  },
+  {
+   "source": "Mmmm! A bug who’ll consume my berry brew? Strong they’d be to bear a taste so sharp!",
+   "target": "همممم! حشرة رح تشرب من حساء التوت تبعي؟ لازم تكون قوية لتتحمل هيك طعم حاد!",
+   "note": "reference"
+  },
+  {
+   "source": "Oh... mmm. Do they hurt you also, the visions? The stink? Nasty, horrible fruits. The pain!",
+   "target": "أوه... همم. عم توجعك إنتي كمان، الرؤى؟ والريحة الكريهة؟ ثمار مقرفة وفظيعة. يا للوجع!",
+   "note": "reference"
+  },
+  {
+   "source": "Mmm, the precious fruit! So precious! And perhaps now, we have enough. Enough, enough! For our work often begins, but never ends!",
+   "target": "همم، الثمرة الغالية! غالية كتير! ويمكن هلق، صار عنا كفاية. كفاية، كفاية! لأن شغلنا دايما بيبدا، بس ما بيخلص أبدا!",
+   "note": "reference"
+  },
+  {
+   "source": "Drop them in, there they go, and now at last we can begin!",
+   "target": "سقطيهم جوا، هيك راحوا، وهلق أخيرا فينا نبلش!",
+   "note": "reference"
+  },
+  {
+   "source": "What? No, no no... the beat... It is the beat our land wishes! Calls for it! Needs one new!",
+   "target": "شو؟ لأ، لأ لأ... النبض... هاد النبض اللي أرضنا بتتمناه! عم تناديله! بدها واحد جديد!",
+   "note": "reference"
+  },
+  {
+   "source": "You are my wish granter, yes? My wish! I need fruits of the world, three little darlings. I need them, so I wish!",
+   "target": "إنتي محققة أمنياتي، صح؟ أمنيتي! بدي ثمار من هالدنيا، تلات حبات حلوين. بحتاجهم، مشان هيك بتمنى!",
+   "note": "reference"
+  },
+  {
+   "source": "You keep the fruit for yourself? For greed? Strange choice! It will only weigh you down...",
+   "target": "محتفظة بالثمرة لنفسك؟ من الطمع يعني؟ اختيار غريب! ما رح تعمل غير إنها تتقل عليكي...",
+   "note": "reference"
+  },
+  {
+   "source": "Mmm. Mmm! The pain... my mind aches. Why? The berries, the nasty fruits. Oh the visions!",
+   "target": "همم. همم! الوجع... راسي عم يوجعني. ليش؟ التوت، هالثمار المقرفة. آه يا للرؤى!",
+   "note": "reference"
+  },
+  {
+   "source": "Leave now! Seek and save lost fleas, for a caravan full and whole!",
+   "target": "روحي هلق! دوري عالبراغيث الضايعة وأنقذيها، لتكمل القافلة وتقوى!",
+   "note": "reference"
+  },
+  {
+   "source": "If predators draw close, her talents will provide much confidence to our caravan.",
+   "target": "إذا قربت المفترسات، مواهبها رح تعطي أمان كبير لقافلتنا.",
+   "note": "reference"
+  },
+  {
+   "source": "You could help find! And bring! For all to come together now that times turn dark...",
+   "target": "فيكي تساعدي وتلاقيهم! وتجيبيهم! لنجتمع كلنا هلق والأوقات عم تسود...",
+   "note": "reference"
+  }
+ ],
+ "grammar": [
+  "النفي: (ما) للأفعال و(مو/مش) للأسماء: ما بعرف، مو هيك.",
+  "المستقبل: (رح) أو (حـ): رح نروح.",
+  "المضارع المستمر: (عم): عم بشتغل.",
+  "المضارع المعتاد: (بـ): بتعرف، منقعد.",
+  "مخاطبة المؤنث: الفعل بالياء (روحي، شوفي)، والمذكر بدونها، والجمع بالواو (روحوا).",
+  "الإشارة: هاد، هاي، هدول، وتلتصق: هالمكان.",
+  "الضمائر: أنا، إنت، إنتي، نحنا، إنتو، هنن."
+ ],
+ "lexicon": [
+  {
+   "en": "now",
+   "msa": "الآن",
+   "to": "هلق"
+  },
+  {
+   "en": "what",
+   "msa": "ماذا",
+   "to": "شو"
+  },
+  {
+   "en": "why",
+   "msa": "لماذا",
+   "to": "ليش"
+  },
+  {
+   "en": "how",
+   "msa": "كيف",
+   "to": "كيف"
+  },
+  {
+   "en": "where",
+   "msa": "أين",
+   "to": "وين"
+  },
+  {
+   "en": "when",
+   "msa": "متى",
+   "to": "إيمتى"
+  },
+  {
+   "en": "who",
+   "msa": "من",
+   "to": "مين"
+  },
+  {
+   "en": "not",
+   "msa": "ليس",
+   "to": "مو"
+  },
+  {
+   "en": "want",
+   "msa": "أريد",
+   "to": "بدي"
+  },
+  {
+   "en": "you want",
+   "msa": "تريد",
+   "to": "بدك"
+  },
+  {
+   "en": "this",
+   "msa": "هذا",
+   "to": "هاد"
+  },
+  {
+   "en": "this (f.)",
+   "msa": "هذه",
+   "to": "هاي"
+  },
+  {
+   "en": "these",
+   "msa": "هؤلاء",
+   "to": "هدول"
+  },
+  {
+   "en": "here",
+   "msa": "هنا",
+   "to": "هون"
+  },
+  {
+   "en": "there",
+   "msa": "هناك",
+   "to": "هنيك"
+  },
+  {
+   "en": "good",
+   "msa": "جيد",
+   "to": "منيح"
+  },
+  {
+   "en": "very",
+   "msa": "جدا",
+   "to": "كتير"
+  },
+  {
+   "en": "much",
+   "msa": "كثير",
+   "to": "كتير"
+  },
+  {
+   "en": "little",
+   "msa": "قليل",
+   "to": "شوي"
+  },
+  {
+   "en": "also",
+   "msa": "أيضا",
+   "to": "كمان"
+  },
+  {
+   "en": "like",
+   "msa": "مثل",
+   "to": "متل"
+  },
+  {
+   "en": "also so",
+   "msa": "لذلك",
+   "to": "مشان هيك"
+  },
+  {
+   "en": "because",
+   "msa": "لأن",
+   "to": "لأنو"
+  },
+  {
+   "en": "will",
+   "msa": "سوف",
+   "to": "رح"
+  },
+  {
+   "en": "go",
+   "msa": "اذهب",
+   "to": "روح"
+  },
+  {
+   "en": "come",
+   "msa": "تعال",
+   "to": "تعا"
+  },
+  {
+   "en": "look",
+   "msa": "انظر",
+   "to": "شوف"
+  },
+  {
+   "en": "see",
+   "msa": "أرى",
+   "to": "شايف"
+  },
+  {
+   "en": "give me",
+   "msa": "أعطني",
+   "to": "عطيني"
+  },
+  {
+   "en": "take",
+   "msa": "خذ",
+   "to": "خود"
+  },
+  {
+   "en": "do",
+   "msa": "أفعل",
+   "to": "بعمل"
+  },
+  {
+   "en": "can",
+   "msa": "أستطيع",
+   "to": "بقدر"
+  },
+  {
+   "en": "must",
+   "msa": "يجب",
+   "to": "لازم"
+  },
+  {
+   "en": "nothing",
+   "msa": "لا شيء",
+   "to": "ولا شي"
+  },
+  {
+   "en": "something",
+   "msa": "شيء",
+   "to": "شي"
+  },
+  {
+   "en": "someone",
+   "msa": "أحد",
+   "to": "حدا"
+  },
+  {
+   "en": "still",
+   "msa": "ما زلت",
+   "to": "لسا"
+  },
+  {
+   "en": "just",
+   "msa": "فقط",
+   "to": "بس"
+  },
+  {
+   "en": "again",
+   "msa": "مرة أخرى",
+   "to": "كمان مرة"
+  },
+  {
+   "en": "together",
+   "msa": "معا",
+   "to": "سوا"
+  },
+  {
+   "en": "today",
+   "msa": "اليوم",
+   "to": "اليوم"
+  },
+  {
+   "en": "little one",
+   "msa": "صغيرة",
+   "to": "زغيرة"
+  },
+  {
+   "en": "climb",
+   "msa": "تسلق",
+   "to": "اطلع"
+  },
+  {
+   "en": "sleep",
+   "msa": "نام",
+   "to": "نام"
+  },
+  {
+   "en": "find",
+   "msa": "أجد",
+   "to": "لاقي"
+  },
+  {
+   "en": "drink",
+   "msa": "اشرب",
+   "to": "اشرب"
+  },
+  {
+   "en": "friend",
+   "msa": "صديقي",
+   "to": "يا رفيقي"
+  }
+ ],
+ "markers": [
+  "هلق",
+  "هون",
+  "رح",
+  "شو",
+  "كتير",
+  "قديش",
+  "هاد",
+  "هيك",
+  "ليش",
+  "مو",
+  "عم",
+  "بدي",
+  "بدك",
+  "منيح",
+  "هلأ",
+  "لهون",
+  "هاي",
+  "هالـ",
+  "تبع",
+  "متل"
+ ],
+ "forbidden": [
+  "سوف",
+  "لماذا",
+  "ماذا",
+  "ليس",
+  "ليست",
+  "الذي",
+  "التي",
+  "الذين",
+  "هؤلاء",
+  "أولئك",
+  "الآن",
+  "ذلك",
+  "تلك",
+  "دلوقتي",
+  "عايز",
+  "عايزة",
+  "إيه",
+  "كده",
+  "أوي",
+  "الحين",
+  "وش"
+ ]
 }

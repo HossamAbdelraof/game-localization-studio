@@ -1,0 +1,106 @@
+{
+ "schema_version": 1,
+ "id": "classical_dramatic",
+ "name": "فصحى درامية",
+ "locale": "ar",
+ "summary": "فصحى رفيعة ومهيبة، تناسب السحرة والملوك والحكماء والآلهة والزعماء.",
+ "system_guidance": "استخدم عربية فصحى رفيعة ذات طابع ملحمي ومهيب، بجمل محكمة وقوية تليق بالسحرة والملوك والشخصيات الأسطورية، دون تعقيد غريب.",
+ "preferred_phrases": [
+  "أقسم أن",
+  "لتكن إرادتك",
+  "هيهات"
+ ],
+ "avoid_phrases": [
+  "العامية",
+  "الحشو الزائد",
+  "التشكيل"
+ ],
+ "examples": [
+  {
+   "source": "You dare enter my sanctum?",
+   "target": "أتجرؤ على دخول محرابي؟",
+   "note": "written"
+  },
+  {
+   "source": "The arcane binds us all.",
+   "target": "إن السحر يجمع مصائرنا جميعاً.",
+   "note": "written"
+  },
+  {
+   "source": "What are you doing here?",
+   "target": "ما الذي تصنعينه هاهنا؟",
+   "note": "written"
+  },
+  {
+   "source": "I don't want to fight you now.",
+   "target": "لا أبتغي نزالك الساعة.",
+   "note": "written"
+  },
+  {
+   "source": "Climb higher, little one. I will wait here.",
+   "target": "ارتقي أعلى أيتها الصغيرة، فإني هاهنا منتظر.",
+   "note": "written"
+  },
+  {
+   "source": "Look at this! It is very good.",
+   "target": "تأملي هذا! إنه لعمري نفيس.",
+   "note": "written"
+  },
+  {
+   "source": "Why did you come back again?",
+   "target": "ما الذي ردك إلينا من جديد؟",
+   "note": "written"
+  },
+  {
+   "source": "We can go together, if you want.",
+   "target": "لنمض معا إن شئت.",
+   "note": "written"
+  },
+  {
+   "source": "There is nothing left for someone like me.",
+   "target": "لم يبق شيء لمن كان مثلي.",
+   "note": "written"
+  },
+  {
+   "source": "Take this, you must not lose it.",
+   "target": "خذي هذه، وإياك أن تفرطي فيها.",
+   "note": "written"
+  },
+  {
+   "source": "Where are all these people going?",
+   "target": "إلى أين يمضي هؤلاء جميعا؟",
+   "note": "written"
+  },
+  {
+   "source": "Sleep a little, you still look tired.",
+   "target": "اهجعي قليلا، فما زال الإعياء باديا عليك.",
+   "note": "written"
+  }
+ ],
+ "grammar": [
+  "عربية فصيحة بلا أي مفردة عامية.",
+  "مخاطبة المؤنث: (أنتِ، تسلقي، أيتها)، والمذكر (أنت، أيها).",
+  "النفي: لا، لم، لن، ليس.",
+  "جمل قصيرة واضحة دون تشكيل."
+ ],
+ "lexicon": [],
+ "markers": [],
+ "forbidden": [
+  "دلوقتي",
+  "عايز",
+  "عايزة",
+  "إيه",
+  "مش",
+  "كده",
+  "أوي",
+  "هلق",
+  "هون",
+  "شو",
+  "وش",
+  "بدي",
+  "هيك",
+  "اللي",
+  "إزاي",
+  "ليه"
+ ]
+}
