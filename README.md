@@ -10,7 +10,7 @@
 
 ## التنزيل
 
-آخر نسخة لويندوز (64-بت): [game-localization-studio-windows-x64.zip](https://github.com/HossamAbdelraof/game-localization-studio/releases/latest/download/game-localization-studio-windows-x64.zip). تتحدث تلقائياً مع كل push إلى `main`. التطبيقان غير موقّعين رقمياً، فقد يعرض ويندوز تحذير SmartScreen.
+آخر نسخة لويندوز (64-بت): [game-translation-lab.exe](https://github.com/HossamAbdelraof/game-localization-studio/releases/latest/download/game-translation-lab.exe) و[game-language-installer.exe](https://github.com/HossamAbdelraof/game-localization-studio/releases/latest/download/game-language-installer.exe). تتحدث تلقائياً مع كل push إلى `main`. التطبيقان غير موقّعين رقمياً، فقد يعرض ويندوز تحذير SmartScreen.
 
 ## التشغيل
 

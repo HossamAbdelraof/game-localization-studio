@@ -23,17 +23,14 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          New-Item -ItemType Directory dist/package | Out-Null
-          Copy-Item target/release/game-translation-lab.exe, target/release/game-language-installer.exe, README.md dist/package
-          Copy-Item fonts/OFL.txt dist/package/Amiri-OFL.txt
-          Compress-Archive dist/package/* dist/game-localization-studio-windows-x64.zip
-          $hash = (Get-FileHash dist/game-localization-studio-windows-x64.zip -Algorithm SHA256).Hash.ToLower()
-          "$hash  game-localization-studio-windows-x64.zip" | Set-Content dist/SHA256SUMS.txt
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item target/release/game-translation-lab.exe, target/release/game-language-installer.exe dist
+          Get-ChildItem dist/*.exe | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with:
           name: game-localization-studio-windows-x64
           path: |
-            dist/*.zip
+            dist/*.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error
 
