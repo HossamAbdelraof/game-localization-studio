@@ -1,0 +1,72 @@
+name: Build and release
+
+# Every push is tested and packaged. A push to main also updates the "latest" release.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Build
+        run: cargo build --release --locked -p game-translation-lab -p game-language-installer
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist/package | Out-Null
+          Copy-Item target/release/game-translation-lab.exe, target/release/game-language-installer.exe, README.md dist/package
+          Copy-Item fonts/OFL.txt dist/package/Amiri-OFL.txt
+          Compress-Archive dist/package/* dist/game-localization-studio-windows-x64.zip
+          $hash = (Get-FileHash dist/game-localization-studio-windows-x64.zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  game-localization-studio-windows-x64.zip" | Set-Content dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: game-localization-studio-windows-x64
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  release:
+    needs: package
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-latest
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: game-localization-studio-windows-x64
+          path: dist
+      - name: Update the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A slower run for an older commit must not replace a newer build.
+          head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "main has moved to $head, leaving the release to that run"
+            exit 0
+          fi
+          notes="Windows x64 build of commit $GITHUB_SHA. Updated automatically on every push to main."
+          if gh release view latest >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true
+            gh release upload latest dist/* --clobber
+            gh release edit latest --title "Latest build (${GITHUB_SHA::7})" --notes "$notes" --latest
+          else
+            gh release create latest dist/* --target "$GITHUB_SHA" --title "Latest build (${GITHUB_SHA::7})" --notes "$notes" --latest
+          fi

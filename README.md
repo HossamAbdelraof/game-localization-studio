@@ -8,6 +8,10 @@
 | **Game Language Installer** (`crates/installer-app`) | يعرض الألعاب المثبتة وهل لها ترجمة أم لا، يحمّل الترجمة ويثبتها، ويستعيد الملفات الأصلية |
 | **Catalog API** (`crates/catalog-api`) | يحفظ الحزم في PostgreSQL، محلياً أو على Vercel |
 
+## التنزيل
+
+آخر نسخة لويندوز (64-بت): [game-localization-studio-windows-x64.zip](https://github.com/HossamAbdelraof/game-localization-studio/releases/latest/download/game-localization-studio-windows-x64.zip). تتحدث تلقائياً مع كل push إلى `main`. التطبيقان غير موقّعين رقمياً، فقد يعرض ويندوز تحذير SmartScreen.
+
 ## التشغيل
 
 ```powershell
