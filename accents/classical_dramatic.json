@@ -1,106 +1,114 @@
 {
- "schema_version": 1,
- "id": "classical_dramatic",
- "name": "فصحى درامية",
- "locale": "ar",
- "summary": "فصحى رفيعة ومهيبة، تناسب السحرة والملوك والحكماء والآلهة والزعماء.",
- "system_guidance": "استخدم عربية فصحى رفيعة ذات طابع ملحمي ومهيب، بجمل محكمة وقوية تليق بالسحرة والملوك والشخصيات الأسطورية، دون تعقيد غريب.",
- "preferred_phrases": [
-  "أقسم أن",
-  "لتكن إرادتك",
-  "هيهات"
- ],
- "avoid_phrases": [
-  "العامية",
-  "الحشو الزائد",
-  "التشكيل"
- ],
- "examples": [
-  {
-   "source": "You dare enter my sanctum?",
-   "target": "أتجرؤ على دخول محرابي؟",
-   "note": "written"
-  },
-  {
-   "source": "The arcane binds us all.",
-   "target": "إن السحر يجمع مصائرنا جميعاً.",
-   "note": "written"
-  },
-  {
-   "source": "What are you doing here?",
-   "target": "ما الذي تصنعينه هاهنا؟",
-   "note": "written"
-  },
-  {
-   "source": "I don't want to fight you now.",
-   "target": "لا أبتغي نزالك الساعة.",
-   "note": "written"
-  },
-  {
-   "source": "Climb higher, little one. I will wait here.",
-   "target": "ارتقي أعلى أيتها الصغيرة، فإني هاهنا منتظر.",
-   "note": "written"
-  },
-  {
-   "source": "Look at this! It is very good.",
-   "target": "تأملي هذا! إنه لعمري نفيس.",
-   "note": "written"
-  },
-  {
-   "source": "Why did you come back again?",
-   "target": "ما الذي ردك إلينا من جديد؟",
-   "note": "written"
-  },
-  {
-   "source": "We can go together, if you want.",
-   "target": "لنمض معا إن شئت.",
-   "note": "written"
-  },
-  {
-   "source": "There is nothing left for someone like me.",
-   "target": "لم يبق شيء لمن كان مثلي.",
-   "note": "written"
-  },
-  {
-   "source": "Take this, you must not lose it.",
-   "target": "خذي هذه، وإياك أن تفرطي فيها.",
-   "note": "written"
-  },
-  {
-   "source": "Where are all these people going?",
-   "target": "إلى أين يمضي هؤلاء جميعا؟",
-   "note": "written"
-  },
-  {
-   "source": "Sleep a little, you still look tired.",
-   "target": "اهجعي قليلا، فما زال الإعياء باديا عليك.",
-   "note": "written"
-  }
- ],
- "grammar": [
-  "عربية فصيحة بلا أي مفردة عامية.",
-  "مخاطبة المؤنث: (أنتِ، تسلقي، أيتها)، والمذكر (أنت، أيها).",
-  "النفي: لا، لم، لن، ليس.",
-  "جمل قصيرة واضحة دون تشكيل."
- ],
- "lexicon": [],
- "markers": [],
- "forbidden": [
-  "دلوقتي",
-  "عايز",
-  "عايزة",
-  "إيه",
-  "مش",
-  "كده",
-  "أوي",
-  "هلق",
-  "هون",
-  "شو",
-  "وش",
-  "بدي",
-  "هيك",
-  "اللي",
-  "إزاي",
-  "ليه"
- ]
+  "schema_version": 1,
+  "id": "classical_dramatic",
+  "name": "فصحى درامية",
+  "locale": "ar",
+  "summary": "فصحى مهيبة ذات نَفَس ملحمي، للملوك والسحرة والحكماء والآلهة والزعماء الأسطوريين.",
+  "system_guidance": "اكتب عربية فصحى رفيعة ذات طابع ملحمي ومهيب، بجمل محكمة وإيقاع قوي يليق بالسحرة والملوك والكائنات الأسطورية والنبوءات القديمة، دون غموض أو غرابة لفظية. طابق جنس المخاطب بدقة.",
+  "preferred_phrases": [
+    "هيهات",
+    "لتكن إرادتك",
+    "يا للسفاهة",
+    "إن مصائرنا"
+  ],
+  "avoid_phrases": [
+    "أهلا بك هنا",
+    "ماذا يحدث الآن",
+    "مش فاهم",
+    "رح نشوف"
+  ],
+  "examples": [
+    {
+      "source": "You dare enter my sanctum uninvited?",
+      "target": "أتجرؤ على اقتحام محرابي دون إذن؟",
+      "note": "written"
+    },
+    {
+      "source": "The ancient seal binds our fates together.",
+      "target": "إن الختم العتيق يشد مصائرنا جميعا برباط واحد.",
+      "note": "written"
+    },
+    {
+      "source": "I have waited ten centuries for a mortal worthy of this flame.",
+      "target": "انتظرت عشرة قرون عابرا يستحق حمل هذه الشعلة.",
+      "note": "written"
+    },
+    {
+      "source": "Kneel, challenger, or be swept away like ash.",
+      "target": "اركع أيها المتحدي، وإلا ذريتك كما يذرى الرماد.",
+      "note": "written"
+    },
+    {
+      "source": "You come seeking mercy where only judgment remains.",
+      "target": "تأتيني مبتغيا الرحمة في موطن لا يسود فيه إلا القضاء.",
+      "note": "written"
+    },
+    {
+      "source": "Ascend the tower, seeker. The stars await your choice.",
+      "target": "ارتقي البرج أيتها الباحثة، فالنجوم ترقب ما تختارين.",
+      "note": "written"
+    },
+    {
+      "source": "Behold this blade—forged when the first kingdom fell.",
+      "target": "تأمل هذا النصل! صيغ يوم هوت أولى الممالك.",
+      "note": "written"
+    },
+    {
+      "source": "No mortal crown endures the whisper of eternity.",
+      "target": "هيهات أن يصمد تاج فان أمام همس الأبدية.",
+      "note": "written"
+    },
+    {
+      "source": "Why do you disturb the slumber of forgotten kings?",
+      "target": "ما الذي أيقظك لتعكري سبات الملوك المنسيين؟",
+      "note": "written"
+    },
+    {
+      "source": "Take this relic, and guard it with your very breath.",
+      "target": "خذي هذا الأثر المقدس، وصونيه ما بقيت فيك أنفاس الحياة.",
+      "note": "written"
+    },
+    {
+      "source": "Let the darkness hear our oath!",
+      "target": "فلتسمع الظلمة قسمنا الليلة!",
+      "note": "written"
+    }
+  ],
+  "grammar": [
+    "عربية فصيحة ذات إيقاع خطابي ملحمي وجمل متماسكة مشحونة بالهيبة.",
+    "استخدام تراكيب فنية مؤثرة بوضوح: (إن، لام التوكيد، أتجرؤ، هيهات، فلتكن، يوم هوت).",
+    "مفردات رفيعة مفهومة (محراب، نصل، عتيق، سبات، قضاء، مملكة) بلا إغراب معجمي.",
+    "مخاطبة المذكر (أنت، أيها، اركع)، والمؤنث (أنتِ، أيتها، ارتقي)، والجمع (أيها، اركعوا)."
+  ],
+  "lexicon": [
+    { "en": "look at", "msa": "انظر إلى", "to": "تأمل" },
+    { "en": "never/impossible", "msa": "مستحيل", "to": "هيهات" },
+    { "en": "temple/sanctum", "msa": "معبد", "to": "محراب" },
+    { "en": "sleep", "msa": "نوم", "to": "سبات / هجوع" },
+    { "en": "sword/blade", "msa": "سيف", "to": "نصل / حسام" },
+    { "en": "ancient", "msa": "قديم", "to": "عتيق / غابر" },
+    { "en": "want/seek", "msa": "أريد", "to": "أبتغي" }
+  ],
+  "markers": [],
+  "forbidden": [
+    "دلوقتي",
+    "عايز",
+    "عايزة",
+    "إيه",
+    "مش",
+    "كده",
+    "أوي",
+    "هلق",
+    "هون",
+    "شو",
+    "وش",
+    "بدي",
+    "هيك",
+    "اللي",
+    "إزاي",
+    "ليه",
+    "دابا",
+    "واش",
+    "الحين"
+  ]
 }

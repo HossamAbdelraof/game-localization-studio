@@ -391,6 +391,46 @@ pub enum Gender {
     Unknown,
 }
 
+/// A short translated line shown on the catalog website for character voice review.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DialogueSample {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    pub translated: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<String>,
+}
+
+const TRUSTED_WIKI_IMAGE_HOSTS: [&str; 5] = [
+    "upload.wikimedia.org",
+    "thumb.wikimedia.org",
+    "static.wikia.nocookie.net",
+    "images.wikia.com",
+    "vignette.wikia.nocookie.net",
+];
+const MAX_AVATAR_URL_LEN: usize = 512;
+
+/// Accept only `https://` image URLs on trusted wiki image hosts, max 512 bytes.
+pub fn sanitize_wiki_avatar_url(url: &str) -> Option<String> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() || trimmed.len() > MAX_AVATAR_URL_LEN {
+        return None;
+    }
+    if trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return None;
+    }
+    let rest = trimmed.strip_prefix("https://")?;
+    let authority = rest.split(['/', '?', '#']).next()?;
+    if authority.is_empty() || authority.contains('@') || authority.contains(':') {
+        return None;
+    }
+    let host = authority.to_ascii_lowercase();
+    if !TRUSTED_WIKI_IMAGE_HOSTS.iter().any(|allowed| host == *allowed) {
+        return None;
+    }
+    Some(trimmed.to_owned())
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CharacterProfile {
     pub id: String,
@@ -410,6 +450,12 @@ pub struct CharacterProfile {
     pub preferred_terms: Vec<String>,
     pub avoid: Vec<String>,
     pub examples: Vec<String>,
+    /// Optional portrait thumbnail URL from a trusted wiki image host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_url: Option<String>,
+    /// Optional translated dialogue samples exported with packs for web review.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dialogue_samples: Vec<DialogueSample>,
 }
 
 /// Project-wide accent defaults. Resolution precedence follows `priority`
@@ -517,11 +563,55 @@ pub struct LexEntry {
     pub to: String,
 }
 
-const EXAMPLES: usize = 6;
-const WORDS: usize = 20;
+const EXAMPLES: usize = 3;
+const WORDS: usize = 12;
+const FALLBACK_WORDS: usize = 4;
 
 fn english_words(text: &str) -> Vec<String> {
     text.to_lowercase().split(|c: char| !c.is_ascii_alphabetic()).filter(|w| !w.is_empty()).map(str::to_owned).collect()
+}
+
+fn normalize_arabic_word(word: &str) -> String {
+    word.chars()
+        .filter(|c| !matches!(c, '\u{64B}'..='\u{652}' | '\u{670}' | '\u{640}'))
+        .map(|c| match c {
+            'أ' | 'إ' | 'آ' | 'ٱ' => 'ا',
+            other => other,
+        })
+        .collect()
+}
+
+/// Strip Egyptian "face" idioms (`في وش`, `على وش`, `قدام وش`, `وشك`, `وشه`...)
+/// so homograph checks do not confuse Egyptian "face" with Gulf interrogative `وش`.
+fn strip_egyptian_face_idioms(text: &str) -> String {
+    let mut out = text.to_owned();
+    for phrase in ["في وش ", "فى وش ", "على وش ", "قدام وش ", "عن وش ", "من وش "] {
+        out = out.replace(phrase, " ");
+    }
+    out
+}
+
+fn has_arabic_word(text: &str, needle: &str) -> bool {
+    let norm_needle = normalize_arabic_word(needle);
+    if norm_needle.is_empty() {
+        return false;
+    }
+    if norm_needle.contains(' ') {
+        let normalized_text: String = text
+            .split(|c: char| !c.is_alphabetic() && !c.is_whitespace())
+            .collect::<String>()
+            .split_whitespace()
+            .map(normalize_arabic_word)
+            .collect::<Vec<_>>()
+            .join(" ");
+        return format!(" {normalized_text} ").contains(&format!(" {norm_needle} "));
+    }
+    text.split(|c: char| !c.is_alphabetic()).any(|raw| {
+        let w = normalize_arabic_word(raw);
+        w == norm_needle
+            || w.strip_prefix(['و', 'ف']).is_some_and(|rest| rest == norm_needle)
+            || (norm_needle.chars().count() >= 3 && w.strip_prefix('ب').is_some_and(|rest| rest == norm_needle))
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -536,14 +626,16 @@ impl AccentProfile {
     pub fn relevant(&self, text: &str) -> Self {
         let said = english_words(text);
         let spaced = format!(" {} ", said.join(" "));
-        // Words in the text first, then the everyday ones at the top of the list.
+        // Words in the text first, then a tiny everyday fallback if none matched.
         let used = |e: &LexEntry| {
             let word = english_words(e.en.split('(').next().unwrap_or_default()).join(" ");
             !word.is_empty() && spaced.contains(&format!(" {word} "))
         };
         let mut lexicon: Vec<LexEntry> = self.lexicon.iter().filter(|e| used(e)).take(WORDS).cloned().collect();
-        let spare = WORDS.saturating_sub(lexicon.len()).min(8);
-        lexicon.extend(self.lexicon.iter().filter(|e| !used(e)).take(spare).cloned());
+        if lexicon.len() < FALLBACK_WORDS {
+            let spare = FALLBACK_WORDS - lexicon.len();
+            lexicon.extend(self.lexicon.iter().filter(|e| !used(e)).take(spare).cloned());
+        }
         // The examples sharing most of the longer words; ties keep the file's order.
         let wanted: std::collections::HashSet<&str> = said.iter().filter(|w| w.len() > 3).map(String::as_str).collect();
         let mut examples: Vec<&AccentExample> = self.examples.iter().collect();
@@ -551,6 +643,134 @@ impl AccentProfile {
             std::cmp::Reverse(english_words(&e.source).iter().filter(|w| wanted.contains(w.as_str())).count())
         });
         Self { lexicon, examples: examples.into_iter().take(EXAMPLES).cloned().collect(), ..self.clone() }
+    }
+
+    /// Compact (~150–250 token) dialect card for batch system prompts:
+    /// concise guidance + 3 relevant examples + only lexicon terms appearing in `batch_text`.
+    pub fn prompt_card(&self, batch_text: &str) -> String {
+        let said = english_words(batch_text);
+        let spaced = format!(" {} ", said.join(" "));
+        let used = |e: &LexEntry| {
+            let word = english_words(e.en.split('(').next().unwrap_or_default()).join(" ");
+            !word.is_empty() && spaced.contains(&format!(" {word} "))
+        };
+        let mut out = format!("Dialect: {} ({})", self.name.trim(), self.locale.trim());
+        if !self.system_guidance.trim().is_empty() {
+            out.push('\n');
+            out.push_str(self.system_guidance.trim());
+        }
+        let lex: Vec<String> = self
+            .lexicon
+            .iter()
+            .filter(|e| used(e) && !e.to.trim().is_empty())
+            .take(10)
+            .map(|e| format!("{}={}", if e.en.is_empty() { &e.msa } else { &e.en }, e.to))
+            .collect();
+        if !lex.is_empty() {
+            out.push_str(&format!("\nTerms: {}", lex.join(", ")));
+        }
+        if !self.markers.is_empty() {
+            let sample: Vec<&str> = self.markers.iter().take(6).map(String::as_str).collect();
+            out.push_str(&format!("\nMarkers: {}", sample.join("، ")));
+        }
+        if !self.avoid_phrases.is_empty() {
+            let avoid: Vec<&str> = self.avoid_phrases.iter().take(4).map(String::as_str).collect();
+            out.push_str(&format!("\nAvoid: {}", avoid.join("، ")));
+        }
+        let wanted: std::collections::HashSet<&str> = said.iter().filter(|w| w.len() > 3).map(String::as_str).collect();
+        let mut examples: Vec<&AccentExample> = self.examples.iter().collect();
+        examples.sort_by_cached_key(|e| {
+            std::cmp::Reverse(english_words(&e.source).iter().filter(|w| wanted.contains(w.as_str())).count())
+        });
+        let picked: Vec<String> = examples
+            .into_iter()
+            .take(3)
+            .map(|ex| format!("- {} => {}", ex.source.trim(), ex.target.trim()))
+            .collect();
+        if !picked.is_empty() {
+            out.push_str(&format!("\nExamples:\n{}", picked.join("\n")));
+        }
+        out
+    }
+
+    /// Detailed validation catching schema errors, duplicate/conflicting markers,
+    /// unusable tatweel markers, no-op lexicon entries, and examples containing forbidden words.
+    pub fn validate_detailed(&self) -> Vec<String> {
+        let mut issues = Vec::new();
+        if self.schema_version != 1 {
+            issues.push(format!("unsupported accent schema: {}", self.schema_version));
+        }
+        if self.id.trim().is_empty() || self.name.trim().is_empty() {
+            issues.push("accent id and name are required".into());
+        } else if !self
+            .id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
+        {
+            issues.push("accent id must use lowercase ASCII letters, digits, '_' or '-'".into());
+        }
+        if self.locale.trim().is_empty() || self.locale.contains(' ') {
+            issues.push(format!("invalid locale tag: {}", self.locale));
+        }
+        if self.system_guidance.trim().is_empty() {
+            issues.push("accent system_guidance is required".into());
+        }
+
+        let mut seen_markers = std::collections::HashSet::new();
+        for m in &self.markers {
+            if m.trim().is_empty() {
+                issues.push("empty entry in markers".into());
+                continue;
+            }
+            if m.contains('\u{640}') {
+                issues.push(format!("marker contains tatweel and will not match plain text: {m}"));
+            }
+            let norm = normalize_arabic_word(m);
+            if !seen_markers.insert(norm) {
+                issues.push(format!("duplicate marker (after normalization): {m}"));
+            }
+        }
+
+        let mut seen_forbidden = std::collections::HashSet::new();
+        for fb in &self.forbidden {
+            if fb.trim().is_empty() {
+                issues.push("empty entry in forbidden".into());
+                continue;
+            }
+            if fb.contains('\u{640}') {
+                issues.push(format!("forbidden word contains tatweel: {fb}"));
+            }
+            let norm = normalize_arabic_word(fb);
+            if !seen_forbidden.insert(norm.clone()) {
+                issues.push(format!("duplicate forbidden word (after normalization): {fb}"));
+            }
+            if seen_markers.contains(&norm) {
+                issues.push(format!("word appears in both markers and forbidden: {fb}"));
+            }
+        }
+
+        for entry in &self.lexicon {
+            if entry.to.trim().is_empty() {
+                issues.push(format!("lexicon entry missing target translation: {}", entry.en));
+            } else if !entry.msa.trim().is_empty() && entry.msa.trim() == entry.to.trim() {
+                issues.push(format!("no-op lexicon entry ({}: {} == {})", entry.en, entry.msa, entry.to));
+            }
+        }
+
+        let is_eg = self.locale.ends_with("EG");
+        for (i, ex) in self.examples.iter().enumerate() {
+            if ex.source.trim().is_empty() || ex.target.trim().is_empty() {
+                issues.push(format!("example #{} has empty source or target", i + 1));
+                continue;
+            }
+            let target = if is_eg { strip_egyptian_face_idioms(&ex.target) } else { ex.target.clone() };
+            for fb in &self.forbidden {
+                if !fb.trim().is_empty() && has_arabic_word(&target, fb) {
+                    issues.push(format!("example #{} contains forbidden word '{}': {}", i + 1, fb, ex.target));
+                }
+            }
+        }
+        issues
     }
 
     pub fn validate(&self) -> Result<(), String> {
@@ -907,17 +1127,102 @@ mod tests {
         for raw in [
             include_bytes!("../../../accents/alexandrian.json").as_slice(),
             include_bytes!("../../../accents/classical_dramatic.json").as_slice(),
+            include_bytes!("../../../accents/direct_arabic.json").as_slice(),
             include_bytes!("../../../accents/egyptian_cairene.json").as_slice(),
             include_bytes!("../../../accents/egyptian_street.json").as_slice(),
+            include_bytes!("../../../accents/egyptian_warm.json").as_slice(),
             include_bytes!("../../../accents/gulf.json").as_slice(),
             include_bytes!("../../../accents/levantine.json").as_slice(),
             include_bytes!("../../../accents/maghrebi_light.json").as_slice(),
             include_bytes!("../../../accents/modern_standard.json").as_slice(),
+            include_bytes!("../../../accents/refined_arabic.json").as_slice(),
             include_bytes!("../../../accents/saidi.json").as_slice(),
         ] {
-            assert!(load_accent_json(raw).is_ok());
+            let accent = load_accent_json(raw).expect("valid json");
+            let detailed = accent.validate_detailed();
+            assert!(detailed.is_empty(), "{}: {:?}", accent.id, detailed);
         }
         assert_eq!(bundled_accents().len(), 12);
+    }
+
+    #[test]
+    fn prompt_card_is_compact_and_filters_lexicon() {
+        let accent = bundled_accents().into_iter().find(|a| a.id == "egyptian_cairene").unwrap();
+        let card = accent.prompt_card("Where are you going now? I need a good sword.");
+        assert!(card.contains("now=دلوقتي"));
+        assert!(card.contains("where=فين"));
+        assert!(card.contains("good=كويس"));
+        assert!(!card.contains("tomorrow=بكره"));
+        assert!(card.chars().count() < 1100, "card too large: {} chars", card.chars().count());
+    }
+
+    #[test]
+    fn validate_detailed_catches_conflicts_and_forbidden_examples() {
+        let bad = AccentProfile {
+            schema_version: 1,
+            id: "test_bad".into(),
+            name: "Bad".into(),
+            locale: "ar-LB".into(),
+            summary: "s".into(),
+            system_guidance: "g".into(),
+            markers: vec!["هالـ".into(), "أبغى".into(), "ابغى".into(), "شو".into()],
+            forbidden: vec!["شو".into()],
+            lexicon: vec![LexEntry { en: "here".into(), msa: "هنا".into(), to: "هنا".into() }],
+            examples: vec![AccentExample { source: "Hi".into(), target: "شو هاد".into(), note: None }],
+            ..Default::default()
+        };
+        let issues = bad.validate_detailed();
+        assert!(issues.iter().any(|i| i.contains("tatweel")), "{issues:?}");
+        assert!(issues.iter().any(|i| i.contains("duplicate marker")), "{issues:?}");
+        assert!(issues.iter().any(|i| i.contains("both markers and forbidden")), "{issues:?}");
+        assert!(issues.iter().any(|i| i.contains("no-op lexicon")), "{issues:?}");
+        assert!(issues.iter().any(|i| i.contains("forbidden word 'شو'")), "{issues:?}");
+    }
+
+    #[test]
+    fn sanitize_wiki_avatar_url_allows_only_trusted_https_hosts() {
+        let ok_wikimedia = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Hero.png/320px-Hero.png";
+        let ok_fandom = "https://static.wikia.nocookie.net/silksong/images/a/a1/Hornet.png/revision/latest?cb=123";
+        let ok_thumb = "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Hornet.jpg/330px-Hornet.jpg";
+        let ok_images = "https://images.wikia.com/game/images/char.png";
+        let ok_vignette = "https://vignette.wikia.nocookie.net/game/images/char.png";
+        assert_eq!(sanitize_wiki_avatar_url(ok_wikimedia).as_deref(), Some(ok_wikimedia));
+        assert_eq!(sanitize_wiki_avatar_url(ok_thumb).as_deref(), Some(ok_thumb));
+        assert_eq!(sanitize_wiki_avatar_url(&format!("  {ok_fandom}  ")).as_deref(), Some(ok_fandom));
+        assert_eq!(sanitize_wiki_avatar_url(ok_images).as_deref(), Some(ok_images));
+        assert_eq!(sanitize_wiki_avatar_url(ok_vignette).as_deref(), Some(ok_vignette));
+
+        assert!(sanitize_wiki_avatar_url("http://upload.wikimedia.org/a.png").is_none());
+        assert!(sanitize_wiki_avatar_url("javascript:alert(1)").is_none());
+        assert!(sanitize_wiki_avatar_url("data:image/png;base64,AAAA").is_none());
+        assert!(sanitize_wiki_avatar_url("https://evil.example/upload.wikimedia.org/a.png").is_none());
+        assert!(sanitize_wiki_avatar_url("https://upload.wikimedia.org.evil.example/a.png").is_none());
+        assert!(sanitize_wiki_avatar_url("https://upload.wikimedia.org@evil.example/a.png").is_none());
+        assert!(sanitize_wiki_avatar_url("https://upload.wikimedia.org:8443/a.png").is_none());
+        assert!(sanitize_wiki_avatar_url(&format!("https://upload.wikimedia.org/{}", "a".repeat(500))).is_none());
+    }
+
+    #[test]
+    fn character_profile_backward_compatible_with_missing_avatar_and_samples() {
+        let legacy_json = r#"{
+            "id": "hornet",
+            "source_names": ["Hornet"],
+            "localized_name": "هورنيت",
+            "gender": "female",
+            "accent_id": "direct_arabic",
+            "groups": [],
+            "register": null,
+            "personality": null,
+            "preferred_terms": [],
+            "avoid": [],
+            "examples": []
+        }"#;
+        let parsed: CharacterProfile = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(parsed.avatar_url, None);
+        assert!(parsed.dialogue_samples.is_empty());
+        let reserialized = serde_json::to_string(&parsed).unwrap();
+        assert!(!reserialized.contains("avatar_url"));
+        assert!(!reserialized.contains("dialogue_samples"));
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Looks a game up in its Fandom wiki, then Wikipedia. Only the game's name
 //! and the titles of its wiki pages are sent.
 use crate::{Character, Place, Wiki};
-use game_translation_lab_core::Gender;
+use game_translation_lab_core::{Gender, sanitize_wiki_avatar_url};
 use regex::Regex;
 use serde_json::Value;
 use std::{
@@ -11,7 +11,7 @@ use std::{
 };
 
 /// `(address, query)` to JSON; `None` when the page is missing or offline.
-pub(crate) type Fetch<'a> = dyn Fn(&str, &[(&str, &str)]) -> Option<Value> + 'a;
+pub(crate) type Fetch<'a> = dyn Fn(&str, &[(&str, &str)]) -> Option<Value> + Sync + 'a;
 
 static CHARACTERS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(characters?|npcs?|protagonists?|antagonists?|boss(es)?|companions?|party( members)?|playable|cast|merchants?|vendors?|deities|spirits?|allies|villains?|factions?|groups?|tribes?|clans?|crews?|citizens?|inhabitants?|residents?|enemies|creatures?|pilgrims?|pirates?|guards?)\b").unwrap()
@@ -31,6 +31,14 @@ static ORIGIN: LazyLock<Regex> = LazyLock::new(|| {
 });
 static PERSONALITY: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\|\s*(?:personality|traits|alignment|temperament|nature)\s*=\s*([^\n|{}<]+)").unwrap());
+
+fn page_avatar_url(page: &Value) -> String {
+    let raw = page["thumbnail"]["source"]
+        .as_str()
+        .or_else(|| page["original"]["source"].as_str())
+        .unwrap_or_default();
+    sanitize_wiki_avatar_url(raw).unwrap_or_default()
+}
 
 fn clean_wiki_field(raw: &str, max_chars: usize) -> String {
     let mut text = raw.replace(['[', ']', '\''], "");
@@ -273,13 +281,15 @@ fn read(
     for batch in present.chunks(20) {
         let titles = batch.join("|");
         let pages = query(&[
-            ("prop", "extracts|revisions|categories"),
+            ("prop", "extracts|revisions|categories|pageimages"),
             ("exintro", "1"),
             ("explaintext", "1"),
             ("exchars", "350"),
             ("rvprop", "content"),
             ("rvsection", "0"),
             ("cllimit", "500"),
+            ("piprop", "thumbnail"),
+            ("pithumbsize", "320"),
             ("titles", &titles),
         ]);
         for page in pages["pages"].as_object().into_iter().flat_map(|p| p.values()) {
@@ -317,10 +327,8 @@ fn read(
                 .unwrap_or_default()
                 .split_whitespace()
                 .collect::<Vec<_>>()
-                .join(" ")
-                .chars()
-                .take(350)
-                .collect();
+                .join(" ");
+            let extract = shorten(&extract, 350);
             let bio = if !extract.is_empty() {
                 extract
             } else {
@@ -340,12 +348,14 @@ fn read(
                 bits.join("; ")
             };
             let groups = extract_groups(page.get("categories"), text);
+            let avatar_url = page_avatar_url(page);
             characters.push(Character {
                 name: name.to_owned(),
                 gender: found,
                 role,
                 bio,
                 groups,
+                avatar_url,
                 source: "fandom".into(),
                 ..Default::default()
             });
@@ -365,7 +375,7 @@ fn read(
         let pages = query(&[("prop", "extracts"), ("exintro", "1"), ("explaintext", "1"), ("exchars", "220"), ("titles", &titles)]);
         for page in pages["pages"].as_object().into_iter().flat_map(|p| p.values()) {
             if let (Some(title), Some(ext)) = (page["title"].as_str(), page["extract"].as_str()) {
-                let summary: String = ext.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(220).collect();
+                let summary = shorten(&ext.split_whitespace().collect::<Vec<_>>().join(" "), 220);
                 if !summary.is_empty() {
                     place_summaries.insert(title.to_owned(), summary);
                 }
@@ -394,8 +404,8 @@ pub(crate) fn wikipedia(game: &str, fetch: &Fetch) -> Option<Wiki> {
         .find(|t| same_game(game, t))?
         .to_owned();
     let page = fetch(api, &[
-        ("action", "query"), ("prop", "extracts|info"), ("exintro", "1"), ("explaintext", "1"), ("inprop", "url"),
-        ("titles", &title), ("format", "json"),
+        ("action", "query"), ("prop", "extracts|info|pageimages"), ("exintro", "1"), ("explaintext", "1"), ("inprop", "url"),
+        ("piprop", "thumbnail"), ("pithumbsize", "320"), ("titles", &title), ("format", "json"),
     ])?;
     let page = page["query"]["pages"].as_object()?.values().next()?.clone();
     let summary: String = page["extract"].as_str()?.trim().chars().take(1000).collect();
@@ -407,6 +417,7 @@ pub(crate) fn wikipedia(game: &str, fetch: &Fetch) -> Option<Wiki> {
 pub(crate) struct Page {
     pub url: String,
     pub facts: Vec<(String, String)>,
+    pub avatar_url: String,
 }
 
 /// Wikitext to plain words.
@@ -426,12 +437,27 @@ fn plain(text: &str) -> String {
     TAG.replace_all(&out, " ").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn sentences(text: &str, max: usize) -> String {
-    let short: String = text.chars().take(max).collect();
-    match short.rfind(['.', '!', '?']) {
-        Some(end) if short.len() < text.len() => short[..=end].to_owned(),
-        _ => short,
+/// At most `max` characters, never cut inside a sentence when one fits, else
+/// never inside a word, and then with an ellipsis.
+pub(crate) fn shorten(text: &str, max: usize) -> String {
+    let Some((cut, _)) = text.char_indices().nth(max) else { return text.to_owned() };
+    // A full stop ends a sentence only before a space; one very early is likelier "Dr.".
+    let end = text[..cut]
+        .char_indices()
+        .filter(|&(at, c)| matches!(c, '.' | '!' | '?' | '؟') && text[at + c.len_utf8()..].starts_with(char::is_whitespace))
+        .map(|(at, c)| at + c.len_utf8())
+        .next_back();
+    if let Some(end) = end.filter(|&end| text[..end].chars().count() >= 15) {
+        return text[..end].to_owned();
     }
+    // One character is left for the ellipsis.
+    let room = text.char_indices().nth(max.saturating_sub(1)).map_or(cut, |(at, _)| at);
+    let words = if text[room..].starts_with(char::is_whitespace) {
+        &text[..room]
+    } else {
+        text[..room].rfind(char::is_whitespace).map_or(&text[..room], |at| &text[..at])
+    };
+    format!("{}…", words.trim_end_matches(|c: char| c.is_whitespace() || ",;:-".contains(c)))
 }
 
 /// What one character page says.
@@ -455,10 +481,10 @@ fn facts(wikitext: &str) -> Vec<(String, String)> {
             "species" => "Species",
             _ => "Location",
         };
-        push(label, sentences(&plain(&found[2]), 100));
+        push(label, shorten(&plain(&found[2]), 100));
     }
     if let Some(quote) = QUOTE.captures(wikitext) {
-        push("Description", sentences(&plain(&quote[1]), 300));
+        push("Description", shorten(&plain(&quote[1]), 300));
     }
     let headings: Vec<_> = HEADING.captures_iter(wikitext).map(|c| (c.get(0).map_or(0..0, |m| m.range()), c[1].to_lowercase())).collect();
     for (at, (range, title)) in headings.iter().enumerate() {
@@ -470,7 +496,7 @@ fn facts(wikitext: &str) -> Vec<(String, String)> {
             continue;
         };
         let end = headings.get(at + 1).map_or(wikitext.len(), |h| h.0.start);
-        push(label, sentences(&plain(&wikitext[range.end..end]), 300));
+        push(label, shorten(&plain(&wikitext[range.end..end]), 300));
     }
     // The opening text, without what it says about trailers and first showings.
     let intro = plain(&wikitext[..headings.first().map_or(wikitext.len(), |h| h.0.start)]);
@@ -482,7 +508,7 @@ fn facts(wikitext: &str) -> Vec<(String, String)> {
         })
         .take(3)
         .collect();
-    push("About", sentences(about.concat().trim(), 300));
+    push("About", shorten(about.concat().trim(), 300));
     out
 }
 
@@ -498,22 +524,28 @@ pub(crate) fn character_pages(
         return Vec::new();
     };
     // A series wiki keeps each game's page as "Name (Title)".
-    let tag = words(game).pop().map(|w| format!("{}{}", w[..1].to_uppercase(), &w[1..])).unwrap_or_default();
+    let tag = words(game).pop().map(|w| {
+        // By letter, not byte: "Ōkami" starts with a two-byte one.
+        let mut rest = w.chars();
+        rest.next().into_iter().flat_map(char::to_uppercase).chain(rest).collect::<String>()
+    }).unwrap_or_default();
     let get = |titles: &str| {
         fetch(&api, &[
-            ("action", "query"), ("format", "json"), ("redirects", "1"), ("prop", "revisions"), ("rvprop", "content"),
+            ("action", "query"), ("format", "json"), ("redirects", "1"),
+            ("prop", "revisions|pageimages"), ("rvprop", "content"),
+            ("piprop", "thumbnail"), ("pithumbsize", "320"),
             ("titles", titles),
         ])
         .map(|mut v| v["query"].take())
         .unwrap_or_default()
     };
-    // Wiki title (lowercase) -> (title, text), following the server's renames.
+    // Wiki title (lowercase) -> (title, text, avatar_url), following the server's renames.
     let read = |titles: &[String]| {
         let answer = get(&titles.join("|"));
         let mut found = std::collections::HashMap::new();
         for page in answer["pages"].as_object().into_iter().flat_map(|p| p.values()) {
             if let (Some(title), Some(text)) = (page["title"].as_str(), page["revisions"][0]["*"].as_str()) {
-                found.insert(title.to_lowercase(), (title.to_owned(), text.to_owned()));
+                found.insert(title.to_lowercase(), (title.to_owned(), text.to_owned(), page_avatar_url(page)));
             }
         }
         for kind in ["redirects", "normalized"] {
@@ -553,7 +585,7 @@ pub(crate) fn character_pages(
                 .cloned()
                 .or_else(|| {
                     let first = first(name)?;
-                    found.get(&first.to_lowercase()).filter(|(title, _)| title.eq_ignore_ascii_case(&first)).cloned()
+                    found.get(&first.to_lowercase()).filter(|(title, _, _)| title.eq_ignore_ascii_case(&first)).cloned()
                 });
             // "Garmond" lives at "Garmond and Zaza": search, and accept only a title holding the name.
             if page.is_none() && !stopped() {
@@ -567,12 +599,12 @@ pub(crate) fn character_pages(
                 });
                 page = title.and_then(|t| read(&[t.to_owned()]).remove(&t.to_lowercase()));
             }
-            let Some((title, text)) = page else { continue };
+            let Some((title, text, avatar_url)) = page else { continue };
             let said = facts(&text);
             // A page about a person, not about a place or an item.
             if said.iter().any(|(l, _)| l == "Gender") || text.to_lowercase().contains("infobox npc") || text.to_lowercase().contains("infobox boss") {
                 let url = format!("{host}/wiki/{}", title.replace(' ', "_").replace('?', "%3F").replace('#', "%23"));
-                out.push((name.clone(), Page { url, facts: said }));
+                out.push((name.clone(), Page { url, facts: said, avatar_url }));
             }
         }
     }
@@ -602,13 +634,15 @@ pub(crate) fn fetch_pages(wiki_url: &str, titles: &[String], fetch: &Fetch) -> V
                 ("action", "query"),
                 ("format", "json"),
                 ("redirects", "1"),
-                ("prop", "extracts|revisions|categories"),
+                ("prop", "extracts|revisions|categories|pageimages"),
                 ("exintro", "1"),
                 ("explaintext", "1"),
                 ("exchars", "450"),
                 ("rvprop", "content"),
                 ("rvsection", "0"),
                 ("cllimit", "30"),
+                ("piprop", "thumbnail"),
+                ("pithumbsize", "320"),
                 ("titles", &joined),
             ],
         ) else {
@@ -633,17 +667,180 @@ pub(crate) fn fetch_pages(wiki_url: &str, titles: &[String], fetch: &Fetch) -> V
                 .chars()
                 .take(400)
                 .collect();
-            out.push(serde_json::json!({
+            let avatar_url = page_avatar_url(page);
+            let mut item = serde_json::json!({
                 "title": title,
                 "gender": format!("{found_gender:?}").to_lowercase(),
                 "role": role,
                 "origin": origin,
                 "groups": groups,
                 "summary": extract,
-            }));
+            });
+            if !avatar_url.is_empty() {
+                item["avatar_url"] = serde_json::json!(avatar_url);
+            }
+            out.push(item);
         }
     }
     out
+}
+
+fn is_valid_fandom_slug(slug: &str) -> bool {
+    let bytes = slug.as_bytes();
+    if bytes.len() < 2 || bytes.len() > 49 {
+        return false;
+    }
+    if !bytes[0].is_ascii_lowercase() && !bytes[0].is_ascii_digit() {
+        return false;
+    }
+    bytes
+        .iter()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+}
+
+fn derive_fandom_slugs(game_title: &str) -> Vec<String> {
+    let trimmed = game_title.trim();
+    if trimmed.is_empty() || trimmed.contains("://") {
+        return Vec::new();
+    }
+    let first_seg = trimmed.split(':').next().map(str::trim).unwrap_or("");
+    let mut candidates = Vec::new();
+    if !first_seg.is_empty() {
+        candidates.extend(addresses(first_seg));
+    }
+    candidates.extend(addresses(trimmed));
+    let mut out = Vec::new();
+    for slug in candidates {
+        if is_valid_fandom_slug(&slug) && !out.contains(&slug) {
+            out.push(slug);
+            if out.len() >= 4 {
+                break;
+            }
+        }
+    }
+    out
+}
+
+fn best_pageimage_from_query(resp: &Value) -> Option<String> {
+    let pages_obj = resp["query"]["pages"].as_object()?;
+    let mut pages: Vec<(i64, &Value)> = pages_obj
+        .values()
+        .map(|p| (p["index"].as_i64().unwrap_or(i64::MAX), p))
+        .collect();
+    pages.sort_by_key(|(idx, _)| *idx);
+    for (_, page) in pages {
+        if page.get("missing").is_some() {
+            continue;
+        }
+        let url = page_avatar_url(page);
+        if !url.is_empty() {
+            return Some(url);
+        }
+    }
+    None
+}
+
+fn lookup_pageimage_on_api(api: &str, character: &str, search_query: &str, fetch: &Fetch) -> Option<String> {
+    let direct = fetch(
+        api,
+        &[
+            ("action", "query"),
+            ("format", "json"),
+            ("redirects", "1"),
+            ("prop", "pageimages"),
+            ("piprop", "thumbnail"),
+            ("pithumbsize", "320"),
+            ("titles", character),
+        ],
+    )?;
+    if let Some(url) = best_pageimage_from_query(&direct) {
+        return Some(url);
+    }
+    let search = fetch(
+        api,
+        &[
+            ("action", "query"),
+            ("format", "json"),
+            ("generator", "search"),
+            ("gsrsearch", search_query),
+            ("gsrlimit", "3"),
+            ("prop", "pageimages"),
+            ("piprop", "thumbnail"),
+            ("pithumbsize", "320"),
+        ],
+    )?;
+    best_pageimage_from_query(&search)
+}
+
+/// Resolve a single character's portrait thumbnail URL from a preferred MediaWiki
+/// site, candidate Fandom wikis for the game, or English Wikipedia.
+/// Returned URLs are strictly validated against trusted wiki image hosts.
+pub(crate) fn resolve_character_avatar_url_with(
+    game_title: &str,
+    character_name: &str,
+    preferred_wiki_url: Option<&str>,
+    fetch: &Fetch,
+) -> Option<String> {
+    let character = character_name.trim();
+    if character.is_empty() || character.len() > 120 {
+        return None;
+    }
+    let game = game_title.trim();
+
+    // 1. Preferred project wiki URL (e.g. Fandom or wiki.gg already discovered).
+    if let Some(raw_wiki) = preferred_wiki_url.map(str::trim).filter(|s| !s.is_empty()) {
+        let rest = raw_wiki.trim_start_matches("https://").trim_start_matches("http://");
+        if let Some(host) = rest.split(['/', '?', '#']).next().filter(|h| h.contains('.')) {
+            for path in ["api.php", "w/api.php"] {
+                let api = format!("https://{host}/{path}");
+                if let Some(url) = lookup_pageimage_on_api(&api, character, character, fetch) {
+                    return Some(url);
+                }
+            }
+        }
+    }
+
+    // 2. Derived Fandom wiki slugs for the game.
+    for slug in derive_fandom_slugs(game) {
+        let api = format!("https://{slug}.fandom.com/api.php");
+        if let Some(url) = lookup_pageimage_on_api(&api, character, character, fetch) {
+            return Some(url);
+        }
+    }
+
+    // 3. English Wikipedia fallback.
+    let wiki_search = if game.is_empty() {
+        character.to_owned()
+    } else {
+        format!("{character} {game}")
+    };
+    lookup_pageimage_on_api("https://en.wikipedia.org/w/api.php", character, &wiki_search, fetch)
+}
+
+/// Resolve a character's portrait thumbnail URL strictly from English Wikipedia
+/// (`thumb.wikimedia.org` / `upload.wikimedia.org`), useful as a fallback when
+/// Fandom's CDN blocks server-side HTTP clients.
+pub fn resolve_wikipedia_avatar_url(game_title: &str, character_name: &str) -> Option<String> {
+    let character = character_name.trim();
+    if character.is_empty() || character.len() > 120 {
+        return None;
+    }
+    let game = game_title.trim();
+    let wiki_search = if game.is_empty() {
+        character.to_owned()
+    } else {
+        format!("{character} {game}")
+    };
+    lookup_pageimage_on_api("https://en.wikipedia.org/w/api.php", character, &wiki_search, &online)
+}
+
+/// Online wrapper for `resolve_character_avatar_url_with`.
+pub fn resolve_character_avatar_url(
+    game_title: &str,
+    character_name: &str,
+    preferred_wiki_url: Option<&str>,
+) -> Option<String> {
+    resolve_character_avatar_url_with(game_title, character_name, preferred_wiki_url, &online)
 }
 
 #[cfg(test)]
@@ -662,8 +859,16 @@ mod tests {
             (_, _, "Category:Characters") => json!({"categorymembers": [{"title": "Lena"}, {"title": "Old Tom"}, {"title": "Zzyx"}, {"title": "User:Bob"}]}),
             (_, _, "Category:Locations") => json!({"categorymembers": [{"title": "Harbor"}]}),
             _ => json!({"pages": {
-                "1": {"title": "Lena", "revisions": [{"*": "{{Info\n| gender = Female\n| role = [[Pilot]]\n}}"}]},
-                "2": {"title": "Old Tom", "categories": [{"title": "Category:Male characters"}]},
+                "1": {
+                    "title": "Lena",
+                    "revisions": [{"*": "{{Info\n| gender = Female\n| role = [[Pilot]]\n}}"}],
+                    "thumbnail": {"source": "https://static.wikia.nocookie.net/moonquest/images/l/la/Lena.png/revision/latest"}
+                },
+                "2": {
+                    "title": "Old Tom",
+                    "categories": [{"title": "Category:Male characters"}],
+                    "thumbnail": {"source": "https://evil.example/tracker.png"}
+                },
             }}),
         };
         Some(json!({"query": result}))
@@ -675,6 +880,11 @@ mod tests {
         let found = fandom("MoonQuest", &corpus("Lena met old Tom at the harbor"), &[], &fake).unwrap();
         let people: Vec<_> = found.characters.iter().map(|c| (c.name.as_str(), c.gender.clone(), c.role.as_str())).collect();
         assert_eq!(people, [("Lena", Gender::Female, "Pilot"), ("Old Tom", Gender::Male, "")]);
+        assert_eq!(
+            found.characters[0].avatar_url,
+            "https://static.wikia.nocookie.net/moonquest/images/l/la/Lena.png/revision/latest"
+        );
+        assert_eq!(found.characters[1].avatar_url, "");
         assert_eq!((found.wiki.title.as_str(), found.places[0].name.as_str()), ("Moon Quest Wiki", "Harbor"));
         assert!(fandom("Moon Quest", &corpus("something else entirely"), &[], &fake).is_none());
         assert!(fandom("Other", &corpus("Lena Tom harbor"), &[], &fake).is_none());
@@ -690,5 +900,62 @@ mod tests {
         assert!(same_game("ItTakesTwo", "It Takes Two Wiki"));
         assert!(!same_game("Hollow Knight: Silksong", "Minecraft Wiki"));
         assert_eq!(addresses("The Moon Quest: HD"), ["themoonquesthd", "the-moon-quest-hd", "moonquest", "moon-quest"]);
+    }
+
+    #[test]
+    fn resolves_single_character_avatar_with_fandom_and_wikipedia_fallback() {
+        let fetch = |address: &str, query: &[(&str, &str)]| -> Option<Value> {
+            let titles = query.iter().find(|(k, _)| *k == "titles").map(|(_, v)| *v).unwrap_or("");
+            if address == "https://hollowknight.fandom.com/api.php" && titles == "Hornet" {
+                return Some(json!({
+                    "query": {
+                        "pages": {
+                            "1": {
+                                "title": "Hornet",
+                                "thumbnail": { "source": "https://static.wikia.nocookie.net/hollowknight/images/h/hornet.png" }
+                            }
+                        }
+                    }
+                }));
+            }
+            if address == "https://en.wikipedia.org/w/api.php" && titles == "Geralt" {
+                return Some(json!({
+                    "query": {
+                        "pages": {
+                            "1": {
+                                "title": "Geralt",
+                                "thumbnail": { "source": "https://upload.wikimedia.org/wikipedia/en/geralt.jpg" }
+                            }
+                        }
+                    }
+                }));
+            }
+            if address == "https://en.wikipedia.org/w/api.php" && titles == "Untrusted" {
+                return Some(json!({
+                    "query": {
+                        "pages": {
+                            "1": {
+                                "title": "Untrusted",
+                                "thumbnail": { "source": "https://evil.example/a.png" }
+                            }
+                        }
+                    }
+                }));
+            }
+            None
+        };
+
+        assert_eq!(
+            resolve_character_avatar_url_with("Hollow Knight: Silksong", "Hornet", None, &fetch).as_deref(),
+            Some("https://static.wikia.nocookie.net/hollowknight/images/h/hornet.png")
+        );
+        assert_eq!(
+            resolve_character_avatar_url_with("Unknown Indie", "Geralt", None, &fetch).as_deref(),
+            Some("https://upload.wikimedia.org/wikipedia/en/geralt.jpg")
+        );
+        assert_eq!(
+            resolve_character_avatar_url_with("Unknown Indie", "Untrusted", None, &fetch),
+            None
+        );
     }
 }

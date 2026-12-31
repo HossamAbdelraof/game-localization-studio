@@ -8,6 +8,7 @@ license.workspace = true
 tauri-build = "2"
 
 [dependencies]
+base64 = "0.22"
 game-translation-agent = { path = "../agent" }
 game-translation-adapters = { path = "../game-adapters" }
 game-translation-catalog-core = { path = "../catalog-core" }
@@ -15,6 +16,7 @@ game-translation-installer-core = { path = "../installer-core" }
 game-translation-lab-core = { path = "../lab-core" }
 game-translation-model-provider = { path = "../model-provider" }
 game-translation-pack = { path = "../pack-format" }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 rfd = "0.15"
 serde_json.workspace = true
 serde.workspace = true

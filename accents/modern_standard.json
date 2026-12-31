@@ -1,177 +1,106 @@
 {
- "schema_version": 1,
- "id": "modern_standard",
- "name": "عربية واضحة بسيطة",
- "locale": "ar",
- "summary": "للمتاجر والألواح والمهمات والأدوات ومذكرات الصياد والواجهة.",
- "system_guidance": "عربية فصحى واضحة وبسيطة: جمل قصيرة، أوصاف دقيقة، أفعال أمر مباشرة في المهمات. لا عامية ولا تكلف.",
- "preferred_phrases": [],
- "avoid_phrases": [
-  "العامية",
-  "السجع",
-  "التشكيل"
- ],
- "examples": [
-  {
-   "source": "Hunt Abersham the Insatiable atop the Pillars near Pharloom Bay.",
-   "target": "اصطادي أبيرشام الجشع فوق بيلارز بالقرب من فارلوم باي.",
-   "note": "reference"
-  },
-  {
-   "source": "Lithe and graceful swimmer, found only in the purest of waters.",
-   "target": "سباح رشيق وأنيق، لا يوجد إلا في أنقى المياه.",
-   "note": "reference"
-  },
-  {
-   "source": "Rusted iron key that unlocks the brig in the Scourer’s Fort.",
-   "target": "مفتاح حديدي صدئ يفتح الزنزانة في حصن سكاوررز.",
-   "note": "reference"
-  },
-  {
-   "source": "Compete in Flea Dodge?",
-   "target": "المنافسة في فلي دودج؟",
-   "note": "reference"
-  },
-  {
-   "source": "They appear vast in number and united loyal beneath their flag. A fair opponent, agile and accurate.",
-   "target": "تبدو أعدادهم كبيرة ومتحدة بولاء تحت رايتهم. خصم ند، رشيق ودقيق.",
-   "note": "reference"
-  },
-  {
-   "source": "Predatory bug that sucks the innards from smaller creatures until only their shell is left.",
-   "target": "حشرة مفترسة تمتص أحشاء المخلوقات الأصغر حتى لا يتبقى منها سوى صدفتها.",
-   "note": "reference"
-  },
-  {
-   "source": "Deep-dwelling ocean creature. Admired for its pearls that pulse in many colours.",
-   "target": "مخلوق بحري يعيش في الأعماق. يشتهر بلآلئه التي تنبض بألوان متعددة.",
-   "note": "reference"
-  },
-  {
-   "source": "Crusted pearl mound from the mouth of an ancient clam. Can be broken into individual rosaries and used to trade.",
-   "target": "تجمع لآلئ متصلب من فم محارة قديمة. يمكن تكسيره إلى روزاريز فردية واستخدامه للتجارة.",
-   "note": "reference"
-  },
-  {
-   "source": "There’s none left who can make good lasting jigs. If you can find some around the bay, bring them back for us.",
-   "target": "لم يعد هناك من يصنع طعوم جيجز متينة تدوم. إن استطعت العثور على بعضها حول باي، فأحضريها لنا.",
-   "note": "reference"
-  },
-  {
-   "source": "My own kingdom once birthed creatures of a similar sort, though there they lacked the space to grow to such significant scale.",
-   "target": "مملكتي نفسها أنجبت كائنات من نوع مشابه قديما، غير أنها هناك افتقرت إلى المساحة الكافية لتنمو إلى هذا الحجم الهائل.",
-   "note": "reference"
-  },
-  {
-   "source": "Sightless bug that detects prey with its sensitive whiskers.",
-   "target": "حشرة عمياء تكتشف فريستها بواسطة شواربها الحساسة.",
-   "note": "reference"
-  },
-  {
-   "source": "Vibrant swimmer with a thick-plated mask and pointed claws. An effective hunter of smaller seabugs.",
-   "target": "سباح زاهي الألوان بقناع سميك الصفائح ومخالب مدببة. صياد بارع لحشرات البحر الأصغر.",
-   "note": "reference"
-  },
-  {
-   "source": "Whatever timidity they once possessed is gone. They launch now with shell and hook and rage.",
-   "target": "أي خجل كانت تملكه ذات يوم قد تلاشى. تندفع الآن بالصدفة والخطاف والغضب.",
-   "note": "reference"
-  },
-  {
-   "source": "Pond-dwelling bug that resembles fallen leaves to avoid predators.",
-   "target": "حشرة تعيش في البرك وتشبه الأوراق المتساقطة لتجنب المفترسات.",
-   "note": "reference"
-  },
-  {
-   "source": "To these smallest of scourers would have fallen the horde’s hardest tasks.",
-   "target": "على عاتق أصغر هؤلاء الغزاة كانت تقع أصعب مهام العصابة.",
-   "note": "reference"
-  },
-  {
-   "source": "Together in flight they seem majestic bugs. Had I a moment to spare, I would stop to appreciate the spectacle.",
-   "target": "تبدو مهيبة وهي تحلق معا في السرب. لو كان لدي متسع من الوقت، لتوقفت لأتأمل هذا المشهد.",
-   "note": "reference"
-  },
-  {
-   "source": "I should be repulsed by their constant crude croaking, but heard distant on the ocean’s winds I find it calming company.",
-   "target": "يفترض أن أنفر من نعيقها الخشن المتواصل، لكن حين أسمعه من بعيد محمولا على رياح المحيط أجده صحبة مريحة.",
-   "note": "reference"
-  },
-  {
-   "source": "Gelatinous ocean drifter overtaken by a mysterious substance. Its innards pulse with glowing light.",
-   "target": "كائن محيطي هلامي طاف استحوذت عليه مادة غامضة. ينبض جوفه بضوء متوهج.",
-   "note": "reference"
-  },
-  {
-   "source": "Hard-shelled magma dweller that hunts for and feeds on glittering stones.",
-   "target": "ساكن صلب الصدفة يعيش في الصهارة، يصطاد الحجارة البراقة ويتغذى عليها.",
-   "note": "reference"
-  },
-  {
-   "source": "Nimble aquatic bug. Prized as a delicacy and for the supposed medicinal qualities of its long fins.",
-   "target": "حشرة مائية رشيقة. ثمينة كطعام فاخر وللخصائص الطبية المزعومة لزعانفها الطويلة.",
-   "note": "reference"
-  },
-  {
-   "source": "Soft cylindrical creature that can suction nutrients through its dual mouths.",
-   "target": "مخلوق أسطواني لين يستطيع امتصاص المغذيات عبر فميه المزدوجين.",
-   "note": "reference"
-  },
-  {
-   "source": "Mineral-eating bug found in magma pools.",
-   "target": "حشرة آكلة للمعادن توجد في برك الصهارة.",
-   "note": "reference"
-  },
-  {
-   "source": "Their heavy claws would limit their dexterity, but as jailers and enforcers few could prove as effective.",
-   "target": "قد تحد مخالبه الثقيلة من رشاقته، لكن كسجان ومنفذ للأحكام، قلة قد تضاهيه في الفعالية.",
-   "note": "reference"
-  },
-  {
-   "source": "Flighty and fast bug that, upon reaching adulthood, can briefly fly above the water’s surface.",
-   "target": "حشرة متقلبة وسريعة، عند بلوغها تستطيع التحليق لوهلة فوق سطح الماء.",
-   "note": "reference"
-  },
-  {
-   "source": "Nimble parasitic bug armed with needle-sharp fangs.",
-   "target": "حشرة طفيلية رشيقة مسلحة بأنياب حادة كالإبر.",
-   "note": "reference"
-  },
-  {
-   "source": "Large crystalline lifeform found growing from the stone in cold waters. What it feeds on is unknown.",
-   "target": "كائن بلوري كبير ينمو من الصخور في المياه الباردة. وما يتغذى عليه غير معروف.",
-   "note": "reference"
-  },
-  {
-   "source": "Gelatinous creature imbued with a foreign substance. If harmed, it will quickly regenerate to full form.",
-   "target": "مخلوق هلامي مشبع بمادة غريبة. إذا أصيب، يجدد جسمه بسرعة ويعود إلى شكله الكامل.",
-   "note": "reference"
-  }
- ],
- "grammar": [
-  "عربية فصيحة بلا أي مفردة عامية.",
-  "مخاطبة المؤنث: (أنتِ، تسلقي، أيتها)، والمذكر (أنت، أيها).",
-  "النفي: لا، لم، لن، ليس.",
-  "جمل قصيرة واضحة دون تشكيل."
- ],
- "lexicon": [],
- "markers": [],
- "forbidden": [
-  "دلوقتي",
-  "عايز",
-  "عايزة",
-  "إيه",
-  "مش",
-  "كده",
-  "أوي",
-  "هلق",
-  "هون",
-  "شو",
-  "وش",
-  "بدي",
-  "هيك",
-  "اللي",
-  "إزاي",
-  "ليه"
- ]
+  "schema_version": 1,
+  "id": "modern_standard",
+  "name": "عربية واضحة بسيطة",
+  "locale": "ar",
+  "summary": "فصحى معاصرة واضحة ومختصرة، للواجهة والمتاجر والأدوات والمهمات والملاحظات والموسوعة.",
+  "system_guidance": "اكتب عربية فصحى معاصرة واضحة وبسيطة: جمل قصيرة مباشرة، مصطلحات دقيقة ومتسقة، بلا عامية ولا زخرفة بلاغية. استخدم أفعال أمر واضحة ومناسبة لسياق المخاطب (أو صيغة مصدر/محايدة في القوائم والأزرار).",
+  "preferred_phrases": [
+    "يمكن استخدامها",
+    "يعثر عليه في",
+    "تفتح هذه الأداة"
+  ],
+  "avoid_phrases": [
+    "إن من الجدير بالذكر",
+    "مما لا شك فيه",
+    "حاجة حلوة أوي",
+    "هاد الشي"
+  ],
+  "examples": [
+    {
+      "source": "Rusted iron key that unlocks the lower cell gate.",
+      "target": "مفتاح حديدي صدئ يفتح بوابة الزنزانة السفلية.",
+      "note": "written"
+    },
+    {
+      "source": "Restore a small amount of health when used.",
+      "target": "يستعيد قدرا قليلا من الصحة عند استخدامه.",
+      "note": "written"
+    },
+    {
+      "source": "Defeat the bandit leader near the northern bridge.",
+      "target": "اهزم زعيم قطاع الطرق قرب الجسر الشمالي.",
+      "note": "written"
+    },
+    {
+      "source": "Press and hold to charge a heavy strike.",
+      "target": "اضغط مطولا لشحن ضربة قوية.",
+      "note": "written"
+    },
+    {
+      "source": "A rare flower that blooms only under cold mountain fog.",
+      "target": "زهرة نادرة لا تتفتح إلا تحت ضباب الجبال البارد.",
+      "note": "written"
+    },
+    {
+      "source": "Deliver the sealed parcel to the harbor clerk.",
+      "target": "سلمي الطرد المختوم إلى موظف الميناء.",
+      "note": "written"
+    },
+    {
+      "source": "Fast-moving river creature known for its hard shell.",
+      "target": "مخلوق نهري سريع الحركة يتميز بصدفته الصلبة.",
+      "note": "written"
+    },
+    {
+      "source": "Buy and sell supplies before leaving town.",
+      "target": "شراء المؤن وبيعها قبل مغادرة المدينة.",
+      "note": "written"
+    },
+    {
+      "source": "Your progress has been saved automatically.",
+      "target": "تم حفظ تقدمك تلقائيا.",
+      "note": "written"
+    },
+    {
+      "source": "New journal entry added.",
+      "target": "أضيف مدخل جديد إلى السجل.",
+      "note": "written"
+    },
+    {
+      "source": "Ancient stone tablet carved with travel warnings.",
+      "target": "لوح حجري قديم منقوش عليه تحذيرات للمسافرين.",
+      "note": "written"
+    }
+  ],
+  "grammar": [
+    "عربية فصحى معاصرة واضحة ومختصرة دون أي مفردة عامية.",
+    "في القوائم والأزرار يُفضل المصدر أو الوصف المباشر (حفظ، متابعة، شراء المؤن).",
+    "في المهمات استخدم فعل أمر موجزا ودقيقا مع مطابقة جنس اللاعب إذا كان معروفا.",
+    "النفي: لا، لم، لن، ليس، غير.",
+    "لا تكتب زخرفة لفظية أو سجعا ولا تشكيل."
+  ],
+  "lexicon": [],
+  "markers": [],
+  "forbidden": [
+    "دلوقتي",
+    "عايز",
+    "عايزة",
+    "إيه",
+    "مش",
+    "كده",
+    "أوي",
+    "هلق",
+    "هون",
+    "شو",
+    "وش",
+    "بدي",
+    "هيك",
+    "اللي",
+    "إزاي",
+    "ليه",
+    "دابا",
+    "واش",
+    "الحين"
+  ]
 }

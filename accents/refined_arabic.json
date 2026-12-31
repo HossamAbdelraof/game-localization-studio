@@ -1,176 +1,113 @@
 {
- "schema_version": 1,
- "id": "refined_arabic",
- "name": "عربية راقية سلسة",
- "locale": "ar",
- "summary": "للنبلاء وخدم القلعة.",
- "system_guidance": "عربية فصيحة راقية وسلسة بلا تعقيد: مهذبة ومتعالية بحسب المتحدث (يا سيدي، لا بد لي، ما هي إلا). لا عامية.",
- "preferred_phrases": [
-  "يا سيدي",
-  "لا بد",
-  "أيتها"
- ],
- "avoid_phrases": [
-  "العامية",
-  "الألفاظ المهجورة",
-  "التشكيل"
- ],
- "examples": [
-  {
-   "source": "Leave us! My great master needs time to reflect, and I must ponder on flavours anew!",
-   "target": "انصرفي عنا! يحتاج سيدي العظيم إلى وقت للتأمل، ولا بد لي أن أفكر في نكهات جديدة!",
-   "note": "reference"
-  },
-  {
-   "source": "Ready to reconsider my offer? Good for you! You won’t be going far without my help, dear.",
-   "target": "مستعدة لإعادة النظر في عرضي؟ أحسنت! لن تذهبي بعيدا دون مساعدتي يا عزيزتي.",
-   "note": "reference"
-  },
-  {
-   "source": "Just a moment, dear, before you scurry off!",
-   "target": "لحظة واحدة يا عزيزتي، قبل أن تهرولي بعيدا!",
-   "note": "reference"
-  },
-  {
-   "source": "Aaaahh. What’s this? The rasher of a courier, tied up tight! I can see its fat still dripping fresh!",
-   "target": "آاااه. ما هذا؟ شريحة لحم السعاة، مربوطة بإحكام! أرى دهونها ما زالت تقطر طازجة شهية!",
-   "note": "reference"
-  },
-  {
-   "source": "Rumours sing that the great chef retreated to their home-caves in the dank midlands below...",
-   "target": "وتتردد الشائعات بأن الطاهي العظيم اعتزل في كهوف موطنه وسط الأراضي الرطبة بالأسفل...",
-   "note": "reference"
-  },
-  {
-   "source": "They fail in their holy duties! My master must be shielded from such inconveniences, else their digestion be disrupted.",
-   "target": "إنهم يقصرون في واجباتهم المقدسة! لا بد من حماية سيدي من هذه المنغصات، وإلا اضطرب هضمه الكريم.",
-   "note": "reference"
-  },
-  {
-   "source": "There are worse fates than indigestion, sir. You are fortunate to be unharmed.",
-   "target": "ثمة أقدار أسوأ بكثير من عسر الهضم يا سيدي. أنت محظوظ لأنك لم تصب بأذى.",
-   "note": "reference"
-  },
-  {
-   "source": "Fortune has nothing to do with it. I am simply of a hardier breed than the insipid young servants of these recent, wretched times!",
-   "target": "لا دخل للحظ في الأمر. كل ما هنالك أنني من معدن أصلب من أولئك الخدم الصغار التافهين في هذا الزمن البائس!",
-   "note": "reference"
-  },
-  {
-   "source": "Rkkt! I know she has it. Keeps it. Carried coveted in her cloth. This one searched for it. Give it! Give it to us!",
-   "target": "رككت! أعلم أنها تملكه. تحتفظ به. تحمله مخبأ في ردائها. هذا الحارس بحث عنه. أعطيه! أعطيه لنا!",
-   "note": "reference"
-  },
-  {
-   "source": "There’s slim chance such an old yield might still exist. Alas! Its depth of flavour is a necessity for the holy dish!",
-   "target": "الفرصة ضئيلة في أن يبقى محصول بمثل هذا القدم حتى الآن. وا أسفاه! لكن عمق نكهته ضرورة لا غنى عنها لهذا الطبق المقدس!",
-   "note": "reference"
-  },
-  {
-   "source": "I saw many a courier gorge upon this fatty snack. Where are they all? Have they abandoned their holy toil?",
-   "target": "طالما رأيت السعاة يلتهمون هذه الوجبة الدسمة بنهم. أين ذهبوا جميعا؟ هل تخلوا عن كدهم المقدس؟",
-   "note": "reference"
-  },
-  {
-   "source": "The master has a mighty endurance, yet all of this rumbling and breaking makes me fearful for their safety.",
-   "target": "يتمتع سيدي بقدرة تحمل عظيمة، غير أن كل هذا الهدير والتصدع يملؤني خوفا على سلامته.",
-   "note": "reference"
-  },
-  {
-   "source": "Fear not. I will stay by their side until my old shell crumbles away.",
-   "target": "لكن لا بأس. سأبقى إلى جواره حتى تتفتت صدفتي العجوز وتفنى.",
-   "note": "reference"
-  },
-  {
-   "source": "Yes! Yes! She gives... It is ours!",
-   "target": "نعم! نعم! ها هي تعطي... صار لنا!",
-   "note": "reference"
-  },
-  {
-   "source": "So you know something of my ancestry, learned bug. If it gains me favour here, then I’ll expect your service in full.",
-   "target": "إذا أنت تعرف شيئا عن نسبي أيها العارف. إن كان ذلك يمنحني حظوة هنا، فسأنتظر خدمتك كاملة.",
-   "note": "reference"
-  },
-  {
-   "source": "Bleg! Dead! Dead, your vicious kind are meant to be. Better methinks to stay as such...",
-   "target": "بليغ! ميت! ميت، كان يفترض بنوعك الشرس أن يكون. والأفضل في ظني أن يبقى كذلك...",
-   "note": "reference"
-  },
-  {
-   "source": "Gkkkt. But this one was taught. It shall fold its claws. It shall pass its knowledge, as much as is gleaned.",
-   "target": "غكككت. لكن هذا الحارس تلقى تعليمه. سيطوي مخالبه. وسينقل معرفته، بقدر ما استخلص.",
-   "note": "reference"
-  },
-  {
-   "source": "Vaultkeeper, I am seeking a melody held by your vaults, part of a set to open a path above. Tell me what you know of it.",
-   "target": "يا فولت كيبر، أبحث عن لحن محفوظ في أقبيتك، وهو جزء من عدة ألحان تفتح الطريق نحو الأعلى. أخبرني بما تعرفه عنه.",
-   "note": "reference"
-  },
-  {
-   "source": "Interloper! On you, our pontiff’s sacred melody! You have found it, hold it, and now you dally, lost like a mite in our shelves!",
-   "target": "أيتها المتطفلة! معك اللحن المقدس لحبرنا الأعظم! لقد وجدته، وتحملينه، والآن تتلكئين تائهة كعثة بين رفوفنا!",
-   "note": "reference"
-  },
-  {
-   "source": "Mighty master, how long you have waited to set your jaw upon so perfect a dish! Join us, and dine!",
-   "target": "يا سيدي الجليل، كم طال انتظارك لتغرس فكيك في طبق بهذا الكمال! تفضل الآن، وابدأ المأدبة!",
-   "note": "reference"
-  },
-  {
-   "source": "I have more pressing tasks, sir. Perhaps your master should content themself with a humbler meal?",
-   "target": "لدي مهام أكثر إلحاحا يا سيدي. ربما يجدر بسيدك أن يكتفي بوجبة أكثر تواضعا؟",
-   "note": "reference"
-  },
-  {
-   "source": "Surely some must still grow within that sand-ravaged land?",
-   "target": "لا بد أن بعضها ما زال ينمو في تلك الأرض التي نهشتها الرمال، أليس كذلك؟",
-   "note": "reference"
-  },
-  {
-   "source": "I could track down any ingredient you desire, for a price. The oil you keep here may be of some use to me.",
-   "target": "يمكنني تعقب أي مكون ترغب فيه، لكن بثمن. الزيت الذي تحتفظ به هنا قد ينفعني.",
-   "note": "reference"
-  },
-  {
-   "source": "Promise it as reward, and your master shall have his meal.",
-   "target": "عدني به كمكافأة، وسينال سيدك وجبته.",
-   "note": "reference"
-  },
-  {
-   "source": "What an awful clattering! Would you kindly conduct yourself a little more carefully?",
-   "target": "يا لها من جلبة فظيعة! هلا تلطفت وتصرفت بمزيد من اللياقة والحذر؟",
-   "note": "reference"
-  },
-  {
-   "source": "None are left now who venerate them as they deserve, save for the loyal, lonely bug who stands before you.",
-   "target": "لم يبق الآن من يبجله كما يستحق، سوى هذا الخادم الوفي الوحيد الواقف أمامك.",
-   "note": "reference"
-  }
- ],
- "grammar": [
-  "عربية فصيحة بلا أي مفردة عامية.",
-  "مخاطبة المؤنث: (أنتِ، تسلقي، أيتها)، والمذكر (أنت، أيها).",
-  "النفي: لا، لم، لن، ليس.",
-  "جمل قصيرة واضحة دون تشكيل."
- ],
- "lexicon": [],
- "markers": [],
- "forbidden": [
-  "دلوقتي",
-  "عايز",
-  "عايزة",
-  "إيه",
-  "مش",
-  "كده",
-  "أوي",
-  "هلق",
-  "هون",
-  "شو",
-  "وش",
-  "بدي",
-  "هيك",
-  "اللي",
-  "إزاي",
-  "ليه"
- ]
+  "schema_version": 1,
+  "id": "refined_arabic",
+  "name": "عربية راقية سلسة",
+  "locale": "ar",
+  "summary": "فصحى مهذبة وراقية وسلسة، للنبلاء والدبلوماسيين وحكام المدن وخدم القصور.",
+  "system_guidance": "اكتب عربية فصحى راقية ومهذبة، سلسة القراءة بلا تقعر: تبرز اللباقة والأدب الرفيع أو التعالي الأرستقراطي اللطيف حسب الشخصية (يا سيدي، يا سيدتي، هلا تفضلت، لا بد لي). لا عامية.",
+  "preferred_phrases": [
+    "هلا تفضلت",
+    "لا بد لي",
+    "من دواعي سروري",
+    "ثمة أمر"
+  ],
+  "avoid_phrases": [
+    "اسمع مني",
+    "ما لكش دعوة",
+    "هيك كتير",
+    "وش تبي"
+  ],
+  "examples": [
+    {
+      "source": "Just a moment, dear guest, before you depart.",
+      "target": "لحظة من فضلك أيها الضيف العزيز، قبل أن تغادر.",
+      "note": "written"
+    },
+    {
+      "source": "My master requires quiet this evening to reflect on the treaty.",
+      "target": "يحتاج سيدي إلى الهدوء هذا المساء للتأمل في بنود المعاهدة.",
+      "note": "written"
+    },
+    {
+      "source": "Would you kindly conduct yourself with a little more grace?",
+      "target": "هلا تلطفت وتصرفت بمزيد من اللياقة والهدوء؟",
+      "note": "written"
+    },
+    {
+      "source": "There are far worse fates than a delayed banquet, sir.",
+      "target": "ثمة أقدار أسوأ بكثير من تأخر مأدبة يا سيدي.",
+      "note": "written"
+    },
+    {
+      "source": "I am afraid the council will not grant an audience today.",
+      "target": "أخشى أن المجلس لن يأذن بلقاء اليوم يا سيدتي.",
+      "note": "written"
+    },
+    {
+      "source": "Fortune has nothing to do with it; discipline built this house.",
+      "target": "لا دخل للحظ في الأمر، بل الانضباط وحده هو ما شيد هذا الصرح.",
+      "note": "written"
+    },
+    {
+      "source": "Perhaps a humbler offering would better suit your companion?",
+      "target": "ربما كانت هدية أكثر تواضعا أنسب لرفيقتك؟",
+      "note": "written"
+    },
+    {
+      "source": "You honor our courtyard with your presence.",
+      "target": "تشرف رحاب قصرنا بحضورك الكريم.",
+      "note": "written"
+    },
+    {
+      "source": "I must apologize for the servants' careless oversight.",
+      "target": "لا بد لي أن أعتذر عن سهو الخدم وتقصيرهم.",
+      "note": "written"
+    },
+    {
+      "source": "If you insist on bargaining, name a price worthy of my craftsmanship.",
+      "target": "إن أصررت على المفاوضة، فاذكر ثمنا يليق ببراعة صنعتي.",
+      "note": "written"
+    },
+    {
+      "source": "Please, accept this invitation to tomorrow's gathering.",
+      "target": "تفضلي بقبول هذه الدعوة إلى مجلس الغد.",
+      "note": "written"
+    }
+  ],
+  "grammar": [
+    "عربية فصحى مهذبة وراقية توازن بين السلاسة وفخامة البلاط.",
+    "تكثر فيها عبارات اللباقة أو المجاملة المحسوبة: (هلا تفضلت، أخشى أن، ثمة، يجدر بك، من دواعي سروري).",
+    "النداء المهذب حسب الجنس: (يا سيدي، أيها الضيف)، (يا سيدتي، أيتها الضيفة).",
+    "تجنب الألفاظ المهجورة الغامضة كما تجنب العامية تماما."
+  ],
+  "lexicon": [
+    { "en": "please", "msa": "من فضلك", "to": "هلا تفضلت / تلطفت" },
+    { "en": "there is", "msa": "هناك", "to": "ثمة" },
+    { "en": "sorry/afraid", "msa": "آسف", "to": "أخشى أن / أعتذر" },
+    { "en": "must", "msa": "يجب", "to": "لا بد لي / يجدر بـ" },
+    { "en": "palace/hall", "msa": "مبنى", "to": "صرح / رحاب" },
+    { "en": "meeting", "msa": "اجتماع", "to": "مجلس / لقاء" }
+  ],
+  "markers": [],
+  "forbidden": [
+    "دلوقتي",
+    "عايز",
+    "عايزة",
+    "إيه",
+    "مش",
+    "كده",
+    "أوي",
+    "هلق",
+    "هون",
+    "شو",
+    "وش",
+    "بدي",
+    "هيك",
+    "اللي",
+    "إزاي",
+    "ليه",
+    "دابا",
+    "واش",
+    "الحين"
+  ]
 }

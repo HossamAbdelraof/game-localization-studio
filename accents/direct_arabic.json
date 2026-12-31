@@ -1,176 +1,113 @@
 {
- "schema_version": 1,
- "id": "direct_arabic",
- "name": "عربية مباشرة قوية",
- "locale": "ar",
- "summary": "للمحاربين والبطل (شخصية اللاعب).",
- "system_guidance": "عربية فصحى مباشرة وقوية: جمل قصيرة حازمة، وقار وثقة، ومخاطبة باللقب (يا حشرة، يا سيدي). لا عامية ولا زخرفة.",
- "preferred_phrases": [
-  "إذن",
-  "لا شك",
-  "يا سيدي"
- ],
- "avoid_phrases": [
-  "العامية",
-  "الإطالة",
-  "التشكيل"
- ],
- "examples": [
-  {
-   "source": "Your scouring is ended bug, and this rock holds no treasure worth taking.",
-   "target": "انتهى نهبك يا حشرة، وهذه الصخرة لا تحمل أي كنز يستحق الأخذ.",
-   "note": "reference"
-  },
-  {
-   "source": "I can see you there, lurking in the water. Would you kindly emerge and speak with me?",
-   "target": "أراك هناك، تختبئ في الماء. هلا تفضلت بالخروج والتحدث معي؟",
-   "note": "reference"
-  },
-  {
-   "source": "But there is, bug. You have merely searched astray.",
-   "target": "بل يوجد أمل يا حشرة. كل ما في الأمر أنك بحثت في الاتجاه الخاطئ.",
-   "note": "reference"
-  },
-  {
-   "source": "Lead on, sister! Zaza and I will be close behind!",
-   "target": "تقدمي يا أختي! أنا وزازا خلفك مباشرة!",
-   "note": "reference"
-  },
-  {
-   "source": "Your scouring is ended bug, and this rain-ravaged rock holds no treasure worth taking.",
-   "target": "انتهى نهبك يا حشرة، وهذه الصخرة التي مزقتها الأمطار لا تحمل أي كنز يستحق الأخذ.",
-   "note": "reference"
-  },
-  {
-   "source": "No treasure exists that could cleanse this land’s sickness, bug.",
-   "target": "لا يوجد أي كنز يقدر على تطهير هذه الأرض من مرضها يا حشرة.",
-   "note": "reference"
-  },
-  {
-   "source": "Place your hope in me. And gift me willing whatever strength remains within your shell.",
-   "target": "علق أملك بي. وامنحني برضاك ما تبقى من قوة داخل صدفتك.",
-   "note": "reference"
-  },
-  {
-   "source": "I know the curse that binds these lands, and I alone can cut them free. Your fading strength would aid that goal.",
-   "target": "أعرف اللعنة التي تقيد هذه الأراضي، وأنا وحدي قادرة على تحريرها. وقوتك المتلاشية ستعينني على هذا الهدف.",
-   "note": "reference"
-  },
-  {
-   "source": "While this parasite still writhes within my shell, and saps my strength, I must not head out.",
-   "target": "ما دام هذا الطفيلي لا يزال يتلوى داخل صدفتي ويستنزف قوتي، يجب ألا أبحر.",
-   "note": "reference"
-  },
-  {
-   "source": "The challenge ahead would be great enough at my peak. In my weakened state, it will likely prove insurmountable.",
-   "target": "التحدي القادم سيكون كبيرا حتى في أوج قوتي. وفي حالتي المنهكة هذه، قد يكون تجاوزه مستحيلا.",
-   "note": "reference"
-  },
-  {
-   "source": "I have stepped within the grand bedchamber of the house above. It was as you claimed, a room wreathed in sadness.",
-   "target": "لقد خطوت داخل المخدع الكبير في المنزل بالأعلى. كان كما وصفت، غرفة يلفها الحزن.",
-   "note": "reference"
-  },
-  {
-   "source": "I’ve no intent to harm you, nor to eat you. You trade here, do you not? I would see your wares, nothing more.",
-   "target": "لا أنوي إيذاءك، ولا أكلك. أنت تتاجر هنا، أليس كذلك؟ أريد رؤية بضاعتك، لا أكثر.",
-   "note": "reference"
-  },
-  {
-   "source": "Wait for me, sir bug, and I will soon bring the bugs you wish for.",
-   "target": "انتظرني يا سيدي، وسأحضر لك قريبا الحشرات التي تطلبها.",
-   "note": "reference"
-  },
-  {
-   "source": "A fortified island, farther out. No doubt this is the scourers’ nest.",
-   "target": "جزيرة محصنة، في الأفق البعيد. لا شك أن هذا هو وكر الناهبين.",
-   "note": "reference"
-  },
-  {
-   "source": "It is likely the stolen shell was taken there. I should prepare for resistance if I choose to claim it back.",
-   "target": "من المرجح أن الصدفة المسروقة قد أخذت إلى هناك. علي الاستعداد للمقاومة إن اخترت استعادتها.",
-   "note": "reference"
-  },
-  {
-   "source": "Your claws display impressive skill. I know of few alive or dead who could decipher so ancient a device so swiftly.",
-   "target": "مخالبك تظهر مهارة مذهلة. لا أعرف الكثيرين من الأحياء أو الأموات ممن يمكنهم فك شفرة أداة عريقة كهذه بهذه السرعة.",
-   "note": "reference"
-  },
-  {
-   "source": "I only speak honestly, sir. Now, quickly, share with me the location of this treasure, for time grows short.",
-   "target": "أنا لا أقول إلا الصدق يا سيدي. والآن، بسرعة، أخبرني بموقع هذا الكنز، فالوقت ينفد.",
-   "note": "reference"
-  },
-  {
-   "source": "Boatbug, I have ascended the fortress above, and claimed the prize I sought from your seas.",
-   "target": "يا بوت باج، لقد صعدت الحصن في الأعلى، ونلت الجائزة التي كنت أبحث عنها من بحاركم.",
-   "note": "reference"
-  },
-  {
-   "source": "An old manse, far out, battered by rains. If time allows, I should investigate closer.",
-   "target": "قصر قديم، في البعيد، تضربه الأمطار. إن سمح الوقت، يجدر بي التحقق منه عن قرب.",
-   "note": "reference"
-  },
-  {
-   "source": "I have seen some of your captain’s relentless pursuit. What drives him so?",
-   "target": "لقد رأيت بعضا من مطاردة قبطانك التي لا تلين. ما الذي يدفعه هكذا؟",
-   "note": "reference"
-  },
-  {
-   "source": "Their raft has now run adrift, close beside the isle. I promised the nest bug I’d offer what aid I can.",
-   "target": "طوفهم الآن تائه مع التيار، قريبا بجانب الجزيرة. وقد وعدت حشرة العش أن أقدم ما أستطيع من عون.",
-   "note": "reference"
-  },
-  {
-   "source": "Where did the craft fall, seabug? If the destination seemed accessible, it may be worth my efforts to explore.",
-   "target": "أين سقطت المركبة أيها البحار؟ إن كان الموقع يبدو قابلا للوصول، فقد يستحق الأمر عناء الاستكشاف.",
-   "note": "reference"
-  },
-  {
-   "source": "I do. I descended to the sunken vessel and pried the device from the late captain’s claws.",
-   "target": "أجل. نزلت إلى السفينة الغارقة وانتزعت الأداة من مخالب القبطان الراحل.",
-   "note": "reference"
-  },
-  {
-   "source": "It was a sad fate met by him and his crew, all trapped to end beneath the waves...",
-   "target": "كان مصيرا محزنا الذي لقيه هو وطاقمه، محاصرين لينتهوا تحت الأمواج...",
-   "note": "reference"
-  },
-  {
-   "source": "The path is long, but I suspect your supplies, delivered, could greatly aid the bugs of that place.",
-   "target": "الطريق طويل، لكنني أظن أن إمداداتكم، إن وصلت، يمكن أن تساعد حشرات ذلك المكان كثيرا.",
-   "note": "reference"
-  },
-  {
-   "source": "A formidable battle awaits, and I may not return for some time. I should ensure I am prepared before setting out.",
-   "target": "تنتظرني معركة شرسة، وقد لا أعود لبعض الوقت. يجب أن أتأكد من استعدادي قبل الإبحار.",
-   "note": "reference"
-  }
- ],
- "grammar": [
-  "عربية فصيحة بلا أي مفردة عامية.",
-  "مخاطبة المؤنث: (أنتِ، تسلقي، أيتها)، والمذكر (أنت، أيها).",
-  "النفي: لا، لم، لن، ليس.",
-  "جمل قصيرة واضحة دون تشكيل."
- ],
- "lexicon": [],
- "markers": [],
- "forbidden": [
-  "دلوقتي",
-  "عايز",
-  "عايزة",
-  "إيه",
-  "مش",
-  "كده",
-  "أوي",
-  "هلق",
-  "هون",
-  "شو",
-  "وش",
-  "بدي",
-  "هيك",
-  "اللي",
-  "إزاي",
-  "ليه"
- ]
+  "schema_version": 1,
+  "id": "direct_arabic",
+  "name": "عربية مباشرة قوية",
+  "locale": "ar",
+  "summary": "فصحى حازمة وقصيرة النَفَس، للبطل والمحاربين والفرسان والحراس والقادة.",
+  "system_guidance": "اكتب عربية فصحى مباشرة، قوية، ومقتضبة تليق بالمحاربين والأبطال والحراس: جمل حازمة واثقة بدون حشو أو استعطاف أو زخرفة. طابق جنس المتحدث والمخاطب حسب السياق.",
+  "preferred_phrases": [
+    "لا شك",
+    "استعد",
+    "تنح جانبا",
+    "انتهى الأمر"
+  ],
+  "avoid_phrases": [
+    "ربما يمكننا لو سمحت",
+    "في واقع الأمر أظن",
+    "مش عايز",
+    "شو رأيك"
+  ],
+  "examples": [
+    {
+      "source": "Step aside. I have no quarrel with you.",
+      "target": "تنح جانبا. لا خصومة لي معك.",
+      "note": "written"
+    },
+    {
+      "source": "Your ambush failed. Lower your weapon and answer my questions.",
+      "target": "فشل كمينك. اخفض سلاحك وأجب عن أسئلتي.",
+      "note": "written"
+    },
+    {
+      "source": "Hold the gate! Nothing crosses until the captain gives the order.",
+      "target": "احرسوا البوابة! لن يعبر أحد قبل أن يصدر القائد أمره.",
+      "note": "written"
+    },
+    {
+      "source": "I know the danger ahead. That will not stop me.",
+      "target": "أعرف الخطر الذي ينتظرني. وذلك لن يوقفني.",
+      "note": "written"
+    },
+    {
+      "source": "Speak plainly, scout. How many riders are on the ridge?",
+      "target": "تحدث بوضوح أيها الكشاف. كم فارسا عند الحافة؟",
+      "note": "written"
+    },
+    {
+      "source": "Lead on, sister. I will guard our rear.",
+      "target": "تقدمي يا أختي. سأحمي مؤخرة صفنا.",
+      "note": "written"
+    },
+    {
+      "source": "The bridge won't hold much longer. Move!",
+      "target": "لن يصمد الجسر طويلا. تحرك!",
+      "note": "written"
+    },
+    {
+      "source": "I swore to protect this town, and I keep my vows.",
+      "target": "أقسمت أن أحمي هذه المدينة، وأنا أفي بعهودي.",
+      "note": "written"
+    },
+    {
+      "source": "No doubt this fort hides their stolen supplies.",
+      "target": "لا شك أن هذا الحصن يخفي مؤنهم المسروقة.",
+      "note": "written"
+    },
+    {
+      "source": "Stand firm, warrior. Reinforcements arrive at dawn.",
+      "target": "اثبتي أيتها المحاربة. الإمدادات تصل مع الفجر.",
+      "note": "written"
+    },
+    {
+      "source": "We fight here, or we lose the road north.",
+      "target": "إما أن نقاتل هنا، أو نخسر الطريق نحو الشمال.",
+      "note": "written"
+    }
+  ],
+  "grammar": [
+    "جمل قصيرة حاسمة تبدأ بالفعل أو بالخبر المباشر دون مقدمات مترددة.",
+    "نبرة واثقة وجادة خالية من المبالغة الشعرية والزخرفة.",
+    "مخاطبة المذكر (أنت، اثبت، أيها)، المؤنث (أنتِ، اثبتي، أيتها)، الجمع (اثبتوا، احرسوا).",
+    "النفي الحاسم: لا، لم، لن، ليس، ما دام."
+  ],
+  "lexicon": [
+    { "en": "move aside", "msa": "ابتعد من طريقي", "to": "تنح جانبا" },
+    { "en": "stand firm", "msa": "حافظ على موقعك", "to": "اثبت" },
+    { "en": "speak plainly", "msa": "اشرح لي بصراحة", "to": "تحدث بوضوح" },
+    { "en": "no doubt", "msa": "أعتقد ذلك", "to": "لا شك" },
+    { "en": "prepare yourself", "msa": "كن جاهزا", "to": "استعد" },
+    { "en": "keep my vow", "msa": "ألتزم بكلمتي", "to": "أفي بعهدي" }
+  ],
+  "markers": [],
+  "forbidden": [
+    "دلوقتي",
+    "عايز",
+    "عايزة",
+    "إيه",
+    "مش",
+    "كده",
+    "أوي",
+    "هلق",
+    "هون",
+    "شو",
+    "وش",
+    "بدي",
+    "هيك",
+    "اللي",
+    "إزاي",
+    "ليه",
+    "دابا",
+    "واش",
+    "الحين"
+  ]
 }

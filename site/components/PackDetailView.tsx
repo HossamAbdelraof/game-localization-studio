@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -33,8 +33,14 @@ import {
 import { CopyButton } from "./CopyButton";
 import { usePreferences } from "./PreferencesProvider";
 
+const WIKIMEDIA_AVATAR_HOSTS = new Set([
+  "upload.wikimedia.org",
+  "thumb.wikimedia.org",
+]);
+
 const TRUSTED_AVATAR_HOSTS = new Set([
   "upload.wikimedia.org",
+  "thumb.wikimedia.org",
   "static.wikia.nocookie.net",
   "images.wikia.com",
   "vignette.wikia.nocookie.net",
@@ -46,12 +52,31 @@ function safeClientAvatarUrl(url: string | null | undefined): string | null {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:") return null;
     if (parsed.username !== "" || parsed.password !== "") return null;
+    if (parsed.port !== "") return null;
     if (!TRUSTED_AVATAR_HOSTS.has(parsed.hostname.toLowerCase())) return null;
     const normalized = parsed.toString();
     return normalized.length <= 512 ? normalized : null;
   } catch {
     return null;
   }
+}
+
+function getAvatarCandidates(rawUrl: string | null | undefined): string[] {
+  const valid = safeClientAvatarUrl(rawUrl);
+  if (!valid) return [];
+  const proxyUrl = `/api/wiki/image?url=${encodeURIComponent(valid)}`;
+  let host = "";
+  try {
+    host = new URL(valid).hostname.toLowerCase();
+  } catch {
+    return [];
+  }
+  // Wikimedia thumbnails proxy cleanly server-side (proxy first, direct fallback).
+  if (WIKIMEDIA_AVATAR_HOSTS.has(host)) {
+    return [proxyUrl, valid];
+  }
+  // Fandom/Wikia CDNs challenge server-side fetch() via Cloudflare; load direct in browser first.
+  return [valid, proxyUrl];
 }
 
 function getInitials(name: string): string {
@@ -63,37 +88,54 @@ function getInitials(name: string): string {
 
 function CharacterAvatar({
   character,
+  resolvedAvatarUrl,
   size = "md",
 }: {
   character: PackCharacterEntry;
+  resolvedAvatarUrl?: string | null;
   size?: "md" | "lg";
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const safeUrl = safeClientAvatarUrl(character.avatar_url);
+  const effectiveUrl = safeClientAvatarUrl(character.avatar_url) ?? safeClientAvatarUrl(resolvedAvatarUrl);
+  const candidates = getAvatarCandidates(effectiveUrl);
+  const candidateKey = effectiveUrl ?? "";
+  const [attempt, setAttempt] = useState<{ key: string; index: number }>({
+    key: candidateKey,
+    index: 0,
+  });
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+
+  const attemptIndex = attempt.key === candidateKey ? attempt.index : 0;
+  const currentSrc = candidates[attemptIndex] ?? null;
+  const isLoaded = Boolean(currentSrc && loadedSrc === currentSrc);
   const tone = getDialectTone(character.dialect);
   const dims = size === "lg" ? "h-16 w-16 text-lg" : "h-11 w-11 text-sm";
-
-  if (safeUrl && !imgFailed) {
-    return (
-      <img
-        src={safeUrl}
-        alt={character.name}
-        referrerPolicy="no-referrer"
-        loading="lazy"
-        decoding="async"
-        onError={() => setImgFailed(true)}
-        className={`${dims} shrink-0 rounded-2xl border border-border object-cover`}
-      />
-    );
-  }
 
   return (
     <span
       data-tone={tone}
-      className={`tone-pill ${dims} flex shrink-0 items-center justify-center rounded-2xl font-bold`}
-      aria-hidden="true"
+      className={`tone-pill relative ${dims} flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border font-bold`}
     >
-      {getInitials(character.name)}
+      <span aria-hidden="true">{getInitials(character.name)}</span>
+      {currentSrc ? (
+        <img
+          key={currentSrc}
+          src={currentSrc}
+          alt={character.name}
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setLoadedSrc(currentSrc)}
+          onError={() =>
+            setAttempt((prev) => ({
+              key: candidateKey,
+              index: prev.key === candidateKey ? prev.index + 1 : 1,
+            }))
+          }
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+            isLoaded ? "opacity-100" : "opacity-0"
+          }`}
+        />
+      ) : null}
     </span>
   );
 }
@@ -110,6 +152,77 @@ export function PackDetailView({ data }: { data: PackDetailResponse }) {
 
   const [selectedCharIdx, setSelectedCharIdx] = useState(0);
   const [showSource, setShowSource] = useState(false);
+  const [resolvedAvatars, setResolvedAvatars] = useState<Record<string, string | null>>({});
+  const requestedAvatarsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const gameTitle = pack.game_title;
+    const queue: { key: string; name: string }[] = [];
+    const queuedKeys = new Set<string>();
+
+    for (const ch of characters) {
+      if (safeClientAvatarUrl(ch.avatar_url)) continue;
+      const trimmedName = ch.name.trim();
+      if (!trimmedName) continue;
+      const key = `${gameTitle}\0${trimmedName}`;
+      if (requestedAvatarsRef.current.has(key) || queuedKeys.has(key)) continue;
+      queuedKeys.add(key);
+      requestedAvatarsRef.current.add(key);
+      queue.push({ key, name: trimmedName });
+    }
+
+    if (queue.length === 0) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+    let nextIndex = 0;
+    const concurrency = Math.min(4, queue.length);
+
+    async function worker() {
+      while (!cancelled) {
+        const idx = nextIndex++;
+        if (idx >= queue.length) break;
+        const item = queue[idx];
+        try {
+          const url =
+            `/api/wiki/avatar?game=${encodeURIComponent(gameTitle)}` +
+            `&character=${encodeURIComponent(item.name)}`;
+          const res = await fetch(url, { signal: controller.signal });
+          if (!res.ok) {
+            if (!cancelled) {
+              setResolvedAvatars((prev) => ({ ...prev, [item.key]: null }));
+            }
+            continue;
+          }
+          const json = (await res.json()) as {
+            avatar_url?: string | null;
+            proxy_url?: string | null;
+          };
+          const validAvatarUrl = safeClientAvatarUrl(json?.avatar_url);
+          if (!cancelled) {
+            setResolvedAvatars((prev) => ({ ...prev, [item.key]: validAvatarUrl }));
+          }
+        } catch {
+          if (controller.signal.aborted) {
+            requestedAvatarsRef.current.delete(item.key);
+            break;
+          }
+          if (!cancelled) {
+            setResolvedAvatars((prev) => ({ ...prev, [item.key]: null }));
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < concurrency; i++) {
+      void worker();
+    }
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [pack.game_title, characters]);
 
   const activeCharacter = characters[selectedCharIdx] ?? characters[0] ?? null;
   const activeSamples = activeCharacter?.dialogue_samples ?? [];
@@ -310,7 +423,11 @@ export function PackDetailView({ data }: { data: PackDetailResponse }) {
                     }`}
                     aria-pressed={isSelected}
                   >
-                    <CharacterAvatar character={ch} size="md" />
+                    <CharacterAvatar
+                      character={ch}
+                      resolvedAvatarUrl={resolvedAvatars[`${pack.game_title}\0${ch.name.trim()}`] ?? null}
+                      size="md"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-sm font-bold text-ink">
@@ -345,7 +462,13 @@ export function PackDetailView({ data }: { data: PackDetailResponse }) {
             <div className="rounded-2xl border border-border bg-bg-elev p-5 lg:col-span-8">
               <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-4">
-                  <CharacterAvatar character={activeCharacter} size="lg" />
+                  <CharacterAvatar
+                    character={activeCharacter}
+                    resolvedAvatarUrl={
+                      resolvedAvatars[`${pack.game_title}\0${activeCharacter.name.trim()}`] ?? null
+                    }
+                    size="lg"
+                  />
                   <div className="min-w-0">
                     <h3 className="text-xl font-extrabold text-ink">
                       <bdi dir="auto">{activeCharacter.name}</bdi>

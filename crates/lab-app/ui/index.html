@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,386 +8,1033 @@
   <script src="app.js" defer></script>
 </head>
 <body>
-  <header id="bar">
-    <p class="brand" dir="ltr">Game Translation Lab</p>
-    <nav data-ar-label="خطوات العمل" data-en-label="Steps">
-      <ol id="steps">
-        <li><button type="button" data-page="home" title="Alt+1"><b>1</b><span data-ar="اللعبة" data-en="Game"></span><small id="nav-home" dir="auto"></small></button></li>
-        <li><button type="button" data-page="cast" title="Alt+2"><b>2</b><span data-ar="الشخصيات" data-en="Characters"></span><small id="nav-cast"></small></button></li>
-        <li><button type="button" data-page="review" title="Alt+3"><b>3</b><span data-ar="الترجمة" data-en="Translation"></span><small id="nav-review"></small></button></li>
-        <li><button type="button" data-page="pack" title="Alt+4"><b>4</b><span data-ar="النشر" data-en="Publish"></span><small id="nav-pack"></small></button></li>
-      </ol>
-    </nav>
-    <div class="bar-end">
-      <button type="button" data-page="model" id="model-button"><i id="model-dot"></i><span id="nav-model"></span></button>
-      <button type="button" id="language"></button>
-    </div>
-  </header>
-
-  <div id="next" hidden>
-    <p id="next-text" role="status"></p>
-    <button type="button" id="next-button" class="primary" data-idle></button>
-  </div>
-
-  <main>
-    <div id="error" role="alert" tabindex="-1" hidden>
-      <h2 id="error-title"></h2>
-      <p id="error-hint"></p>
-      <details id="error-more"><summary data-ar="التفاصيل التقنية" data-en="Technical details"></summary><pre id="error-detail" dir="ltr" tabindex="0"></pre></details>
-      <div class="actions">
-        <button type="button" id="error-close" data-ar="إغلاق" data-en="Dismiss"></button>
-        <button type="button" id="error-copy" data-ar="نسخ التفاصيل" data-en="Copy details"></button>
+  <div id="shell">
+    <!-- Slim 64px vertical navigation rail (right in RTL, left in LTR) -->
+    <aside id="rail" data-ar-label="التنقل الرئيسي" data-en-label="Main navigation">
+      <div class="rail-brand" title="Game Translation Lab" aria-hidden="true">
+        <svg viewBox="0 0 28 28" width="24" height="24"><rect x="2" y="2" width="24" height="24" rx="7" fill="currentColor" opacity="0.16"/><path d="M8 9h12M14 9v10M9 19c2-1 4-3 5-5 1 2 3 4 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
       </div>
-    </div>
+      <nav id="rail-nav">
+        <button type="button" class="rail-btn" data-page="projects" title="Alt+1">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          <span data-ar="المشاريع" data-en="Projects"></span>
+        </button>
+        <button type="button" class="rail-btn" data-page="cast" title="Alt+2">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 19c0-3.2 2.7-5 6-5s6 1.8 6 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="17" cy="9" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16.5 14.5c2.2.3 4.5 1.5 4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span data-ar="الشخصيات" data-en="Cast"></span>
+          <i id="badge-cast" class="rail-badge" hidden></i>
+        </button>
+        <button type="button" class="rail-btn" data-page="translate" title="Alt+3">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v16M3 10h18M3 15h18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span data-ar="الترجمة" data-en="Translate"></span>
+          <i id="badge-review" class="rail-badge warn" hidden></i>
+        </button>
+        <button type="button" class="rail-btn" data-page="dialects" title="Alt+4">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 8h8M8 12h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span data-ar="اللهجات" data-en="Dialects"></span>
+          <i id="badge-dialects" class="rail-badge danger" hidden></i>
+        </button>
+        <button type="button" class="rail-btn" data-page="providers" title="Alt+5">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span data-ar="النماذج" data-en="Models"></span>
+          <i id="rail-model-dot" class="rail-dot"></i>
+        </button>
+        <button type="button" class="rail-btn" data-page="publish" title="Alt+6">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+          <span data-ar="النشر" data-en="Publish"></span>
+        </button>
+      </nav>
+      <div class="rail-foot">
+        <button type="button" id="theme-toggle" class="rail-util" data-ar-label="تبديل المظهر" data-en-label="Toggle theme" title="Theme">
+          <svg id="icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <svg id="icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" hidden><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" id="lang-toggle" class="rail-util" title="Language">EN</button>
+      </div>
+    </aside>
 
-    <!-- 1: the game and its text -->
-    <section id="page-home" class="page" hidden>
-      <div id="project">
-        <h1 id="home-title" tabindex="-1" dir="auto"></h1>
-        <p id="home-facts" class="quiet"><bdi id="scan-engine"></bdi> <bdi id="scan-root" class="path" dir="ltr"></bdi></p>
-        <p id="no-scan" class="notice" hidden data-ar="لم نتمكن من قراءة نصوص هذه اللعبة. اختر مجلداً آخر، أو إذا كانت لديك ملفات مترجمة جاهزة فاذهب إلى «النشر» وابنِ حزمة منها." data-en="This game's text could not be read. Choose another folder, or, if you already have translated files, pack them on the Publish step."></p>
-
-        <div id="text-block">
-          <h2 data-ar="نصوص اللعبة" data-en="The game's text"></h2>
-          <p id="text-state" class="lead"></p>
-          <div class="row">
-            <label id="language-field"><span data-ar="الترجمة من لغة" data-en="Translate from"></span><select id="source-language" dir="ltr"></select></label>
-            <button type="button" id="extract" data-idle></button>
+    <!-- Main column: 44px top context bar + alerts + workspace pages -->
+    <div id="main-col">
+      <header id="topbar">
+        <div class="tb-start">
+          <button type="button" id="tb-game-chip" class="chip-btn" data-page="projects">
+            <span class="chip-dot" id="tb-game-dot"></span>
+            <bdi id="tb-game-name" dir="auto"></bdi>
+          </button>
+          <div id="tb-progress" class="tb-progress" hidden>
+            <div class="mini-meter" id="top-meter" aria-hidden="true"><i class="passed"></i><i class="review"></i><i class="failed"></i><i class="rest"></i></div>
+            <bdi id="tb-counts" class="mono-num" dir="ltr"></bdi>
           </div>
-          <p id="target-note" class="quiet"></p>
-          <div class="meter" id="home-meter" aria-hidden="true"><i class="passed"></i><i class="review"></i><i class="failed"></i><i class="rest"></i></div>
-          <details id="lang-files"><summary data-ar="ملفات هذه اللغة" data-en="This language's files"></summary><ul id="file-paths" class="paths" dir="ltr"></ul></details>
-          <details id="skipped" hidden><summary id="skipped-title"></summary><ul id="skipped-list" class="paths" dir="ltr"></ul></details>
-          <div class="row">
-            <button type="button" id="auto-setup" data-idle data-ar="استخرج وتعرّف على الشخصيات معاً" data-en="Extract and find characters in one go"></button>
-            <button type="button" id="import" data-idle data-ar="استيراد ترجمة جاهزة…" data-en="Import a finished translation…"></button>
-          </div>
-          <p class="quiet" id="import-note" data-ar="الاستيراد يقبل ملف JSON من مفاتيح ونصوص، أو sheets.json." data-en="Import accepts a JSON map of keys and texts, or sheets.json."></p>
+          <span id="tb-saved" class="saved-pill" role="status"></span>
         </div>
-      </div>
-
-      <div id="picker">
-        <h2 id="picker-title"></h2>
-        <p class="quiet" data-ar="البرنامج يقرأ ملفات اللعبة فقط، ولا يغيّر أي شيء داخل مجلدها." data-en="The app only reads the game's files. It never changes anything in the game folder."></p>
-        <div class="row">
-          <button type="button" id="choose-folder" data-idle data-ar="اختيار مجلد لعبة…" data-en="Choose a game folder…"></button>
-          <button type="button" id="open-last" data-idle data-ar="متابعة آخر لعبة" data-en="Continue the last game"></button>
-          <bdi id="last-path" class="path" dir="ltr"></bdi>
-          <input id="game-search" type="search" dir="auto" data-ar-hint="بحث في الألعاب المثبتة" data-en-hint="Search installed games" data-ar-label="بحث في الألعاب المثبتة" data-en-label="Search installed games">
-        </div>
-        <p id="games-note" class="quiet"></p>
-        <ul id="games"></ul>
-        <p><button type="button" class="link" data-page="file" data-ar="ترجمة ملف نصوص واحد بدون لعبة" data-en="Translate a single text file without a game"></button></p>
-      </div>
-    </section>
-
-    <!-- 2: characters and dialects -->
-    <section id="page-cast" class="page" hidden>
-      <header class="page-head">
-        <h1 tabindex="-1" data-ar="الشخصيات ولهجاتها" data-en="Characters and their dialects"></h1>
-        <div class="row">
-          <button type="button" id="discover" data-idle></button>
+        <div class="tb-end">
+          <button type="button" id="tb-model-chip" class="chip-btn model-chip" data-page="providers">
+            <i id="tb-model-dot" class="status-dot"></i>
+            <bdi id="tb-model-name" dir="ltr"></bdi>
+          </button>
+          <button type="button" id="tb-next-cta" class="btn primary sm" data-idle hidden></button>
         </div>
       </header>
 
-      <div id="cast-empty" class="empty">
-        <p data-ar="استخرج نصوص اللعبة أولاً، حتى يبحث البرنامج فيها عن الشخصيات وسلوكها والأماكن." data-en="Extract the game's text first, so the app can find the characters, how they behave, and the places."></p>
-        <button type="button" class="primary" data-go="home" data-ar="الذهاب إلى اللعبة" data-en="Go to the game"></button>
+      <!-- System warnings (keyring / settings / autosave) -->
+      <div id="sys-warning" class="banner warn" role="status" hidden>
+        <span id="sys-warning-text"></span>
+        <button type="button" id="sys-warning-close" class="btn ghost xs" data-ar="إغلاق" data-en="Dismiss"></button>
       </div>
 
-      <div id="cast-body">
-        <p id="know-warning" class="notice" role="status" hidden></p>
-
-        <details id="agent-live" hidden>
-          <summary><span id="agent-live-title"></span></summary>
-          <ol id="agent-steps"></ol>
-          <ul id="agent-thoughts"></ul>
-        </details>
-
-        <form id="wiki-ask" class="notice">
-          <h2 data-ar="ما رابط ويكي هذه اللعبة؟" data-en="What is the link of this game's wiki?"></h2>
-          <p id="wiki-ask-note"></p>
-          <div class="row">
-            <label class="grow"><span class="hidden-text" data-ar="رابط الويكي" data-en="Wiki link"></span><input id="wiki-address" dir="ltr" spellcheck="false" placeholder="https://….fandom.com"></label>
-            <button id="wiki-search" data-ar="البحث من جديد" data-en="Search again"></button>
-            <button type="button" id="wiki-skip" data-ar="المتابعة بدون ويكي" data-en="Continue without a wiki"></button>
-          </div>
-        </form>
-
-        <div id="cast-tabs" class="tabs" role="tablist">
-          <button type="button" role="tab" data-tab="cast"><span data-ar="الشخصيات" data-en="Characters"></span> <b id="tab-cast-count"></b></button>
-          <button type="button" role="tab" data-tab="voices"><span data-ar="لهجات المجموعات والأماكن" data-en="Group and place dialects"></span></button>
-          <button type="button" role="tab" data-tab="library"><span data-ar="مكتبة اللهجات" data-en="Dialect library"></span></button>
-          <button type="button" role="tab" data-tab="game"><span data-ar="عن اللعبة" data-en="About the game"></span></button>
+      <!-- Error alert banner with properly styled .actions -->
+      <div id="error" class="banner danger" role="alert" tabindex="-1" hidden>
+        <div class="error-body">
+          <strong id="error-title"></strong>
+          <p id="error-hint"></p>
+          <details id="error-more"><summary data-ar="التفاصيل التقنية" data-en="Technical details"></summary><pre id="error-detail" dir="ltr" tabindex="0"></pre></details>
         </div>
+        <div class="actions">
+          <button type="button" id="error-copy" class="btn sm" data-ar="نسخ التفاصيل" data-en="Copy details"></button>
+          <button type="button" id="error-close" class="btn sm" data-ar="إغلاق" data-en="Dismiss"></button>
+        </div>
+      </div>
 
-        <div id="tab-cast" class="tab" role="tabpanel">
-          <div id="roster">
-            <div class="roster-tools">
-              <input id="cast-search" type="search" dir="auto" data-ar-hint="بحث بالاسم أو الدور أو المجموعة" data-en-hint="Search name, role or group" data-ar-label="بحث في الشخصيات" data-en-label="Search characters">
-              <select id="cast-filter" data-ar-label="عرض الشخصيات" data-en-label="Show characters">
-                <option value="speaking" data-ar="المتكلمون" data-en="With dialogue"></option>
-                <option value="ask" data-ar="جنسهم غير معروف" data-en="Unknown gender"></option>
-                <option value="custom" data-ar="لهم لهجة خاصة" data-en="Own dialect"></option>
-                <option value="all" data-ar="الكل" data-en="Everyone"></option>
-              </select>
+      <main id="pages">
+        <!-- ==================== 1. PROJECTS ==================== -->
+        <section id="page-projects" class="page" hidden>
+          <div class="page-wrap">
+            <!-- Active Project Summary Card -->
+            <div id="project-card" class="card hero-card" hidden>
+              <div class="card-head">
+                <div class="title-block">
+                  <div class="title-row">
+                    <h1 id="proj-title" tabindex="-1"><bdi dir="auto"></bdi></h1>
+                    <span id="proj-engine" class="pill accent"></span>
+                  </div>
+                  <p class="path-line"><bdi id="proj-root" class="path" dir="ltr"></bdi></p>
+                </div>
+                <div class="btn-group">
+                  <button type="button" id="btn-switch-game" class="btn sm" data-ar="تبديل اللعبة" data-en="Switch game"></button>
+                </div>
+              </div>
+
+              <p id="no-scan" class="notice warn" hidden data-ar="لم نتمكن من قراءة نصوص هذه اللعبة تلقائياً. اختر مجلداً آخر، أو انتقل إلى «النشر» لبناء حزمة من ملفات مترجمة جاهزة." data-en="This game's text could not be read automatically. Choose another folder, or open Publish to pack pre-translated files."></p>
+
+              <div id="proj-text-section">
+                <div class="stats-row" id="proj-stats" hidden>
+                  <div class="stat-chip"><span data-ar="الإجمالي" data-en="Total"></span><bdi id="st-total" dir="ltr">0</bdi></div>
+                  <div class="stat-chip ok"><span data-ar="مترجم" data-en="Translated"></span><bdi id="st-passed" dir="ltr">0</bdi></div>
+                  <div class="stat-chip warn"><span data-ar="للمراجعة" data-en="Review"></span><bdi id="st-review" dir="ltr">0</bdi></div>
+                  <div class="stat-chip bad"><span data-ar="فشل" data-en="Failed"></span><bdi id="st-failed" dir="ltr">0</bdi></div>
+                  <div class="stat-chip"><span data-ar="بانتظار الترجمة" data-en="Waiting"></span><bdi id="st-waiting" dir="ltr">0</bdi></div>
+                </div>
+                <div class="meter lg" id="proj-meter" aria-hidden="true" hidden><i class="passed"></i><i class="review"></i><i class="failed"></i><i class="rest"></i></div>
+                <p id="proj-text-note" class="quiet"></p>
+
+                <div class="action-bar">
+                  <label id="src-lang-wrap" class="inline-field">
+                    <span data-ar="لغة الأصل" data-en="Source language"></span>
+                    <select id="source-language" dir="ltr"></select>
+                  </label>
+                  <button type="button" id="btn-extract" class="btn primary" data-idle></button>
+                  <button type="button" id="btn-auto-setup" class="btn" data-idle data-ar="استخراج + تعرّف على الشخصيات" data-en="Extract + Discover cast"></button>
+                  <button type="button" id="btn-import" class="btn" data-idle data-ar="استيراد JSON…" data-en="Import JSON…"></button>
+                </div>
+                <p id="target-note" class="quiet sm-text"></p>
+
+                <div class="disclosure-row">
+                  <details id="lang-files"><summary data-ar="ملفات هذه اللغة" data-en="Language files"></summary><ul id="file-paths" class="paths" dir="ltr"></ul></details>
+                  <details id="skipped" hidden><summary id="skipped-title"></summary><ul id="skipped-list" class="paths" dir="ltr"></ul></details>
+                </div>
+
+                <!-- Direct Game Install & Restore Strip -->
+                <div id="proj-install-bar" class="proj-install-bar" hidden>
+                  <div class="install-status-info">
+                    <span id="proj-inst-badge" class="pill"></span>
+                    <span id="proj-inst-meta" class="quiet sm-text"></span>
+                  </div>
+                  <div class="btn-group">
+                    <button type="button" id="proj-btn-install" class="btn sm primary" data-idle data-ar="تثبيت مباشر على اللعبة" data-en="Install directly to game"></button>
+                    <button type="button" id="proj-btn-restore" class="btn sm" data-idle hidden data-ar="استعادة الملفات الأصلية" data-en="Restore original files"></button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <ul id="people"></ul>
-            <form id="add-character" class="row">
-              <label class="grow"><span class="hidden-text" data-ar="اسم شخصية جديدة" data-en="New character's name"></span><input id="new-character" dir="auto" autocomplete="off" data-ar-hint="اسم شخصية جديدة" data-en-hint="New character's name"></label>
-              <button data-ar="إضافة" data-en="Add"></button>
+
+            <!-- Installed Games & Folder Picker -->
+            <div id="games-picker-card" class="card">
+              <div class="card-head">
+                <div>
+                  <h2 id="picker-title"></h2>
+                  <p class="quiet sm-text" data-ar="الاستخراج للقراءة فقط، وعند التثبيت المباشر تُحفظ نسخ أصلية موثّقة للاستعادة بنقرة واحدة." data-en="Extraction is read-only; direct install always saves verified backups for 1-click restore."></p>
+                </div>
+                <div class="btn-group">
+                  <button type="button" id="choose-folder" class="btn primary sm" data-idle data-ar="اختيار مجلد لعبة…" data-en="Choose game folder…"></button>
+                  <button type="button" id="open-last" class="btn sm" data-idle data-ar="متابعة آخر لعبة" data-en="Resume last game" hidden></button>
+                  <button type="button" id="toggle-single-file" class="btn ghost sm" data-ar="ترجمة ملف واحد" data-en="Single file mode"></button>
+                </div>
+              </div>
+              <p id="last-path-wrap" class="quiet sm-text" hidden><span data-ar="آخر مجلد:" data-en="Last folder:"></span> <bdi id="last-path" class="path" dir="ltr"></bdi></p>
+              <div class="search-row">
+                <input id="game-search" type="search" dir="auto" data-ar-hint="بحث في الألعاب المثبتة…" data-en-hint="Search installed games…" data-ar-label="بحث في الألعاب المثبتة" data-en-label="Search installed games">
+                <span id="games-note" class="quiet sm-text"></span>
+              </div>
+              <ul id="games" class="games-grid"></ul>
+            </div>
+
+            <!-- Single-File Mode Card -->
+            <div id="single-file-card" class="card" hidden>
+              <div class="card-head">
+                <div>
+                  <h2 data-ar="ترجمة ملف نصوص واحد بدون لعبة" data-en="Translate a single text file"></h2>
+                  <p class="quiet sm-text" data-ar="يدعم JSON (بما فيها المتداخل) وCSV وPO وXML وINI وLANG." data-en="Supports JSON (nested), CSV, PO, XML, INI, and LANG."></p>
+                </div>
+                <div class="btn-group">
+                  <button type="button" id="open-file" class="btn sm" data-idle data-ar="فتح ملف…" data-en="Open file…"></button>
+                  <button type="button" id="analyze-file" class="btn primary sm" data-ar="تحليل وترجمة سطوره" data-en="Analyze &amp; translate"></button>
+                  <button type="button" id="export-file" class="btn sm" data-ar="حفظ نسخة…" data-en="Save copy…"></button>
+                </div>
+              </div>
+              <p id="file-path-wrap" class="quiet sm-text" hidden><bdi id="file-path" class="path" dir="ltr"></bdi></p>
+              <textarea id="file-text" class="code-area" dir="ltr" spellcheck="false" rows="10" data-ar-hint="افتح ملفاً أو الصق محتوى JSON / CSV / PO / XML / INI / LANG هنا…" data-en-hint="Open a file or paste JSON / CSV / PO / XML / INI / LANG content here…" data-ar-label="محتوى الملف" data-en-label="File contents"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 2. CAST & VOICE CASTING ==================== -->
+        <section id="page-cast" class="page flex-page" hidden>
+          <div class="subbar">
+            <div class="subbar-start">
+              <h1 tabindex="-1" data-ar="الشخصيات وتوزيع اللهجات" data-en="Cast &amp; Voice Casting"></h1>
+              <div id="cast-tabs" class="seg-tabs" role="tablist">
+                <button type="button" role="tab" data-tab="cast"><span data-ar="الشخصيات" data-en="Characters"></span> <b id="tab-cast-count">0</b></button>
+                <button type="button" role="tab" data-tab="voices"><span data-ar="المجموعات والأماكن" data-en="Groups &amp; Places"></span></button>
+                <button type="button" role="tab" data-tab="lore"><span data-ar="عن اللعبة والمسرد" data-en="Lore &amp; Glossary"></span></button>
+              </div>
+            </div>
+            <div class="subbar-end">
+              <label class="inline-field compact">
+                <span data-ar="لهجة اللعبة:" data-en="Game dialect:"></span>
+                <select id="cast-default-accent"></select>
+              </label>
+              <label class="inline-field compact">
+                <span data-ar="الأولوية:" data-en="Priority:"></span>
+                <select id="cast-priority">
+                  <option value="character,group,place" data-ar="شخصية ← مجموعة ← مكان" data-en="Character → Group → Place"></option>
+                  <option value="character,place,group" data-ar="شخصية ← مكان ← مجموعة" data-en="Character → Place → Group"></option>
+                  <option value="group,character,place" data-ar="مجموعة ← شخصية ← مكان" data-en="Group → Character → Place"></option>
+                  <option value="group,place,character" data-ar="مجموعة ← مكان ← شخصية" data-en="Group → Place → Character"></option>
+                  <option value="place,character,group" data-ar="مكان ← شخصية ← مجموعة" data-en="Place → Character → Group"></option>
+                  <option value="place,group,character" data-ar="مكان ← مجموعة ← شخصية" data-en="Place → Group → Character"></option>
+                </select>
+              </label>
+              <button type="button" id="discover" class="btn primary sm" data-idle></button>
+            </div>
+          </div>
+
+          <div id="cast-empty" class="empty-state" hidden>
+            <h2 data-ar="لا توجد نصوص مستخرجة بعد" data-en="No extracted lines yet"></h2>
+            <p class="quiet" data-ar="استخرج نصوص اللعبة من «المشاريع» أولاً ليتعرف البرنامج على الشخصيات والأماكن." data-en="Extract the game's text in Projects first so the studio can analyze characters and places."></p>
+            <button type="button" class="btn primary" data-page="projects" data-ar="الذهاب إلى المشاريع" data-en="Go to Projects"></button>
+          </div>
+
+          <div id="cast-body" class="cast-body">
+            <!-- Live Discovery Overlay Panel (ALWAYS shown when discovering === true) -->
+            <section id="agent-live" class="card live-discovery" aria-labelledby="agent-live-title" hidden>
+              <div class="card-head">
+                <div>
+                  <h2 id="agent-live-title" data-ar="جارٍ تحليل اللعبة والتعرّف على الشخصيات" data-en="Analyzing game &amp; discovering cast"></h2>
+                  <p id="agent-stage" class="stage-line" role="status"></p>
+                </div>
+                <div class="btn-group">
+                  <bdi id="agent-time" class="mono-num pill frac" dir="ltr">0:00</bdi>
+                  <span id="agent-count" class="pill"></span>
+                  <button type="button" id="stop-discovery" class="btn danger sm" data-ar="إيقاف البحث" data-en="Stop discovery"></button>
+                </div>
+              </div>
+
+              <div class="discovery-layout">
+                <!-- Prominent Live Dynamic Steps Timeline -->
+                <div class="discovery-timeline-box">
+                  <div class="sub-head">
+                    <h3 data-ar="خطوات الوكيل المباشرة" data-en="Live Agent Steps"></h3>
+                    <span id="agent-waiting-pill" class="pill" hidden></span>
+                  </div>
+                  <ol id="agent-steps" class="step-timeline"></ol>
+                </div>
+
+                <!-- Live Thoughts + Active Workers -->
+                <div class="discovery-side">
+                  <div id="agent-thoughts-box" class="thoughts-box" hidden>
+                    <h3 data-ar="ملاحظات الوكيل" data-en="Agent Thoughts"></h3>
+                    <ul id="agent-thoughts" class="thought-list"></ul>
+                  </div>
+                  <div id="agent-cards-box">
+                    <h3 data-ar="الوكلاء النشطون" data-en="Active Agents"></h3>
+                    <ul id="agent-cards" class="agent-grid"></ul>
+                  </div>
+                </div>
+              </div>
+
+              <p class="quiet sm-text" data-ar="تظهر النتائج الجديدة فور اكتمال البحث. عند الإيقاف تبقى البيانات المحفوظة كما هي." data-en="Results appear once discovery finishes. Stopping preserves your previously saved cast."></p>
+            </section>
+
+            <p id="search-outcome" class="notice" role="status" hidden></p>
+            <p id="know-warning" class="notice warn" role="status" hidden></p>
+
+            <form id="wiki-ask" class="notice card-inline" hidden>
+              <div class="wiki-ask-head">
+                <strong data-ar="ما رابط ويكي هذه اللعبة؟" data-en="What is this game's wiki URL?"></strong>
+                <span id="wiki-ask-note" class="quiet sm-text"></span>
+              </div>
+              <div class="inline-row">
+                <input id="wiki-address" dir="ltr" spellcheck="false" placeholder="https://….fandom.com" data-ar-label="رابط الويكي" data-en-label="Wiki URL">
+                <button type="submit" id="wiki-search" class="btn primary sm" data-ar="البحث من جديد" data-en="Search again"></button>
+                <button type="button" id="wiki-skip" class="btn sm" data-ar="المتابعة بدون ويكي" data-en="Continue without wiki"></button>
+              </div>
+            </form>
+
+            <!-- Tab 1: Characters Split View (full height) -->
+            <div id="tab-cast" class="tab cast-split" role="tabpanel">
+              <div id="roster" class="panel-pane">
+                <div class="pane-tools">
+                  <input id="cast-search" type="search" dir="auto" data-ar-hint="بحث بالاسم أو الدور… (Ctrl+F)" data-en-hint="Search name, role… (Ctrl+F)" data-ar-label="بحث في الشخصيات" data-en-label="Search characters">
+                  <select id="cast-filter" data-ar-label="تصفية الشخصيات" data-en-label="Filter characters">
+                    <option value="speaking" data-ar="المتكلمون" data-en="With dialogue"></option>
+                    <option value="ask" data-ar="جنسهم غير معروف" data-en="Unknown gender"></option>
+                    <option value="custom" data-ar="لهم لهجة خاصة" data-en="Own dialect"></option>
+                    <option value="all" data-ar="الكل" data-en="Everyone"></option>
+                  </select>
+                </div>
+                <button type="button" id="unclear-banner" class="unclear-pill" hidden></button>
+                <ul id="people" class="roster-list"></ul>
+                <form id="add-character" class="pane-foot">
+                  <input id="new-character" dir="auto" autocomplete="off" data-ar-hint="إضافة شخصية جديدة…" data-en-hint="Add character…" data-ar-label="اسم شخصية جديدة" data-en-label="New character name">
+                  <button type="submit" class="btn sm" data-ar="إضافة" data-en="Add"></button>
+                </form>
+              </div>
+              <div id="person" class="panel-pane person-detail" tabindex="-1"></div>
+            </div>
+
+            <!-- Tab 2: Groups & Places -->
+            <div id="tab-voices" class="tab scroll-tab" role="tabpanel" hidden>
+              <div class="tab-toolbar">
+                <p class="quiet sm-text" data-ar="لهجة المجموعة أو المكان تنطبق على جميع أعضائها وفق ترتيب الأولوية بالأعلى." data-en="Group and place dialects apply to their members according to the priority order above."></p>
+                <input id="group-search" type="search" dir="auto" data-ar-hint="بحث في المجموعات والأماكن…" data-en-hint="Search groups and places…" data-ar-label="بحث في المجموعات والأماكن" data-en-label="Search groups and places">
+              </div>
+              <div class="two-col">
+                <section class="card">
+                  <div class="card-head compact">
+                    <h2 data-ar="المجموعات" data-en="Groups"></h2>
+                    <span id="groups-summary" class="quiet sm-text"></span>
+                  </div>
+                  <ul id="groups-grid" class="assign-list"></ul>
+                  <form id="group-form" class="inline-row">
+                    <input id="group-name" dir="auto" autocomplete="off" data-ar-hint="مجموعة جديدة (مثل pirates)" data-en-hint="New group (e.g. pirates)" data-ar-label="اسم المجموعة" data-en-label="Group name">
+                    <select id="group-accent" class="w-accent" data-ar-label="لهجة المجموعة" data-en-label="Group dialect"></select>
+                    <button type="submit" id="group-add" class="btn sm" data-ar="إضافة" data-en="Add"></button>
+                  </form>
+                </section>
+                <section class="card">
+                  <div class="card-head compact">
+                    <h2 data-ar="الأماكن" data-en="Places"></h2>
+                    <span id="places-summary" class="quiet sm-text"></span>
+                  </div>
+                  <ul id="places-grid" class="assign-list"></ul>
+                  <form id="place-form" class="inline-row">
+                    <input id="place-name" dir="auto" autocomplete="off" data-ar-hint="مكان جديد (مثل harbor)" data-en-hint="New place (e.g. harbor)" data-ar-label="اسم المكان" data-en-label="Place name">
+                    <select id="place-accent" class="w-accent" data-ar-label="لهجة المكان" data-en-label="Place dialect"></select>
+                    <button type="submit" id="place-add" class="btn sm" data-ar="إضافة" data-en="Add"></button>
+                  </form>
+                </section>
+              </div>
+            </div>
+
+            <!-- Tab 3: Lore & Glossary -->
+            <div id="tab-lore" class="tab scroll-tab" role="tabpanel" hidden>
+              <div class="card">
+                <label class="check-row">
+                  <input type="checkbox" id="online">
+                  <span><b data-ar="البحث في ويكي اللعبة على الإنترنت" data-en="Look up the game on online wikis"></b><small id="online-note"></small></span>
+                </label>
+                <div id="wiki" class="wiki-box" hidden>
+                  <div class="inline-row">
+                    <button type="button" id="open-wiki" class="btn link"></button>
+                    <span id="wiki-provider" class="quiet sm-text"></span>
+                    <button type="button" id="other-wiki" class="btn ghost xs" data-ar="تغيير رابط الويكي" data-en="Change wiki URL"></button>
+                  </div>
+                  <p id="wiki-summary" class="quiet" dir="auto"></p>
+                </div>
+              </div>
+              <div class="two-col">
+                <label class="card field-card">
+                  <span data-ar="ملاحظات عن اللعبة وأسلوبها (تُرسل للمترجم)" data-en="Game style &amp; translation notes (sent to translator)"></span>
+                  <textarea id="notes" dir="auto" rows="7"></textarea>
+                </label>
+                <label class="card field-card">
+                  <span data-ar="المسرد والمصطلحات الثابتة (مصطلح = ترجمة في كل سطر)" data-en="Fixed glossary terms (Source = Target per line)"></span>
+                  <textarea id="glossary" dir="auto" rows="7" placeholder="Lighthouse = المنارة"></textarea>
+                </label>
+              </div>
+              <details id="places" class="card" hidden><summary id="places-title"></summary><ul id="place-list" class="places-cols"></ul></details>
+              <details id="know-log" class="card" hidden><summary data-ar="سجل العمل" data-en="Work log"></summary><pre dir="ltr" tabindex="0"></pre></details>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 3. TRANSLATE WORKSPACE (75%+ Editor Height) ==================== -->
+        <section id="page-translate" class="page flex-page translate-page" hidden>
+          <div id="review-empty" class="empty-state" hidden>
+            <h1 tabindex="-1" data-ar="لا توجد سطور للترجمة بعد" data-en="No lines to translate yet"></h1>
+            <p class="quiet" data-ar="اختر لعبة واستخرج نصوصها من «المشاريع» (أو افتح ملفاً منفصلاً)، ثم ارجع إلى هنا." data-en="Choose a game and extract its text in Projects (or open a single file), then come back here."></p>
+            <button type="button" class="btn primary" data-page="projects" data-ar="الذهاب إلى المشاريع" data-en="Go to Projects"></button>
+          </div>
+
+          <div id="review-body" class="tr-shell">
+            <!-- Single 44px Toolbar -->
+            <div id="tr-toolbar" class="tr-toolbar">
+              <div id="filters" class="segmented" role="group" data-ar-label="تصفية السطور" data-en-label="Filter lines"></div>
+              <input id="search" type="search" dir="auto" data-ar-hint="بحث في النص أو المفتاح (Ctrl+F)" data-en-hint="Search text or key (Ctrl+F)" data-ar-label="بحث" data-en-label="Search">
+              <select id="by-character" data-ar-label="تصفية بالشخصية" data-en-label="Filter by character"></select>
+
+              <!-- Categories popover -->
+              <details id="types-box" class="pop">
+                <summary class="btn sm" data-ar="الأنواع" data-en="Categories"></summary>
+                <div id="types" class="pop-panel" role="group" data-ar-label="أنواع النصوص التي تُترجم" data-en-label="Text categories to translate"></div>
+              </details>
+
+              <!-- Single Tuning Popover (ONE source of truth) -->
+              <details id="tuning-pop" class="pop">
+                <summary class="btn sm" data-ar="الضبط" data-en="Tuning"></summary>
+                <div class="pop-panel tuning-panel">
+                  <h3 data-ar="إعدادات التشغيل السريع (Turbo)" data-en="Turbo Native Run Settings"></h3>
+                  <div class="tuning-grid">
+                    <label><span data-ar="الوكلاء المتوازون" data-en="Parallel workers"></span><input id="tune-workers" type="number" min="1" max="32" dir="ltr"></label>
+                    <label><span data-ar="سطور في الطلب" data-en="Lines / request"></span><input id="tune-batch-lines" type="number" min="1" max="200" dir="ltr"></label>
+                    <label><span data-ar="حد الكلمات (0 = بلا حد)" data-en="Words limit (0 = none)"></span><input id="tune-batch-words" type="number" min="0" max="8000" dir="ltr"></label>
+                    <label><span data-ar="حد الطلبات / دقيقة" data-en="Rate limit (RPM)"></span><input id="tune-rpm" type="number" min="0" max="10000" dir="ltr"></label>
+                    <label><span data-ar="مهلة الرد (ثانية)" data-en="Timeout (sec)"></span><input id="tune-timeout" type="number" min="10" max="1800" dir="ltr"></label>
+                  </div>
+                  <p id="tuning-note" class="quiet xs-text"></p>
+                  <div class="pop-foot">
+                    <button type="button" id="tuning-reset" class="btn ghost xs" data-ar="الافتراضي" data-en="Reset defaults"></button>
+                    <button type="button" id="btn-open-log-drawer" class="btn xs" data-ar="سجل العمل" data-en="Work log"></button>
+                  </div>
+                </div>
+              </details>
+
+              <!-- Fast Modes: Agent Pack & Cloud Batch -->
+              <button type="button" id="btn-agent-pack" class="btn sm" data-ar="حزمة الوكيل" data-en="Agent Pack"></button>
+              <button type="button" id="btn-cloud-batch" class="btn sm" data-ar="دفعة سحابية" data-en="Cloud Batch"></button>
+
+              <span class="tb-spacer"></span>
+
+              <button type="button" id="check" class="btn sm" data-idle data-ar="فحص" data-en="Check"></button>
+              <button type="button" id="redo" class="btn sm" data-idle hidden></button>
+              <button type="button" id="translate" class="btn primary sm" data-idle></button>
+              <button type="button" id="btn-toggle-inspector" class="btn ghost sm" data-ar-label="إظهار أو إخفاء المفتش" data-en-label="Toggle inspector" title="F6">
+                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 3v14" stroke="currentColor" stroke-width="1.6"/></svg>
+              </button>
+            </div>
+
+            <!-- Compact 36px Contextual Strips (only shown when relevant) -->
+            <div id="need-model" class="strip warn" hidden>
+              <span data-ar="اختر نموذج ترجمة أولاً لتبدأ الترجمة الآلية." data-en="Choose a translation model first to start automated translation."></span>
+              <button type="button" class="btn xs primary" data-page="providers" data-ar="إعداد المزوّدات والنماذج" data-en="Configure Models"></button>
+            </div>
+
+            <!-- Live Run Strip (36px, NO cartoon bees! Sleek worker pills + progress) -->
+            <div id="live-run-bar" class="strip live" hidden>
+              <span class="pulse-dot"></span>
+              <strong id="run-text" role="status"></strong>
+              <progress id="run-progress" max="1"></progress>
+              <div id="worker-pills" class="worker-pills"></div>
+              <button type="button" id="btn-run-details" class="btn ghost xs" data-ar="التفاصيل والسجل" data-en="Details &amp; Log"></button>
+              <button type="button" id="pause" class="btn xs"></button>
+              <button type="button" id="stop" class="btn danger xs"></button>
+            </div>
+
+            <!-- Persistent Cloud Batch Banner (36px when cloud_batch active) -->
+            <div id="cloud-batch-bar" class="strip info" hidden>
+              <span class="pill accent" id="cb-state-pill"></span>
+              <span id="cb-summary"></span>
+              <bdi id="cb-id" class="mono-num quiet" dir="ltr"></bdi>
+              <span class="tb-spacer"></span>
+              <button type="button" id="cb-poll" class="btn xs" data-ar="تحديث" data-en="Poll"></button>
+              <button type="button" id="cb-collect" class="btn primary xs" data-ar="جمع النتائج" data-en="Collect Results" hidden></button>
+              <button type="button" id="cb-cancel" class="btn danger xs" data-ar="إلغاء الدفعة" data-en="Cancel" hidden></button>
+              <button type="button" id="cb-clear" class="btn ghost xs" data-ar="مسح" data-en="Clear"></button>
+            </div>
+
+            <!-- Compact Post-Run Report Strip -->
+            <div id="report" class="strip ok" hidden>
+              <span id="report-text"></span>
+              <span class="tb-spacer"></span>
+              <button type="button" id="answer" class="btn xs primary"></button>
+              <button type="button" id="report-close" class="btn ghost xs" data-ar="إغلاق" data-en="Dismiss"></button>
+            </div>
+
+            <!-- 70/30 Split Workspace -->
+            <div id="tr-split" class="tr-split">
+              <!-- Main Rows Table Pane -->
+              <div id="tr-table-pane" class="tr-table-pane">
+                <div class="meter thin" id="meter" aria-hidden="true"><i class="passed"></i><i class="review"></i><i class="failed"></i><i class="rest"></i></div>
+                <div class="lines-head">
+                  <span></span>
+                  <span data-ar="النص الأصلي والسياق" data-en="Source &amp; Context"></span>
+                  <span data-ar="الترجمة العربية" data-en="Arabic Translation"></span>
+                </div>
+                <div id="lines" class="lines-scroll"></div>
+                <div id="pager" class="pager-bar">
+                  <button type="button" id="page-back" class="btn xs" data-ar="السابق" data-en="Prev"></button>
+                  <label class="pager-jump"><span data-ar="صفحة" data-en="Page"></span><input id="page-number" type="number" min="1" dir="ltr"><bdi id="page-count" dir="ltr"></bdi></label>
+                  <button type="button" id="page-next" class="btn xs" data-ar="التالي" data-en="Next"></button>
+                  <span id="selection-note" class="quiet xs-text"></span>
+                  <span class="tb-spacer"></span>
+                  <button type="button" id="export-lines" class="btn xs primary" hidden data-ar="حفظ الملف المترجم…" data-en="Save translated file…"></button>
+                  <button type="button" id="select-all" class="btn ghost xs" data-idle></button>
+                  <button type="button" id="select-none" class="btn ghost xs" data-idle data-ar="إلغاء التحديد" data-en="Deselect"></button>
+                  <details class="pop up">
+                    <summary class="btn ghost xs" data-ar="اختصارات" data-en="Shortcuts"></summary>
+                    <dl id="keys" class="pop-panel keys-list">
+                      <div><dt dir="ltr">Ctrl+Enter</dt><dd data-ar="اعتماد السطر والانتقال للتالي" data-en="Accept &amp; next line"></dd></div>
+                      <div><dt dir="ltr">Ctrl+↓ / Ctrl+↑</dt><dd data-ar="السطر التالي / السابق" data-en="Next / previous line"></dd></div>
+                      <div><dt dir="ltr">F6</dt><dd data-ar="تبديل التركيز إلى مفتش السطر" data-en="Focus line inspector"></dd></div>
+                      <div><dt dir="ltr">Ctrl+F</dt><dd data-ar="البحث" data-en="Search"></dd></div>
+                      <div><dt dir="ltr">Alt+1 … Alt+6</dt><dd data-ar="التنقل بين الأقسام" data-en="Switch workspace"></dd></div>
+                    </dl>
+                  </details>
+                </div>
+              </div>
+
+              <!-- Collapsible Active Line Inspector Side Pane -->
+              <aside id="tr-inspector" class="tr-inspector" data-ar-label="مفتش السطر الحالي" data-en-label="Active line inspector">
+                <div class="insp-head">
+                  <strong data-ar="مفتش السطر" data-en="Line Inspector"></strong>
+                  <span id="insp-state-badge" class="pill" hidden></span>
+                </div>
+                <div id="insp-empty" class="insp-empty">
+                  <p class="quiet sm-text" data-ar="اختر أي سطر من الجدول لعرض شخصيته، وسلسلة لهجته الفعالة، والرموز المحمية، وخياراته السريعة." data-en="Select a row to inspect its character, effective dialect chain, protected tokens, and quick overrides."></p>
+                </div>
+                <div id="insp-content" class="insp-content" hidden>
+                  <div class="insp-section">
+                    <label class="insp-label"><span data-ar="الشخصية" data-en="Character"></span>
+                      <input id="line-character" dir="auto" list="character-names" autocomplete="off">
+                    </label>
+                    <p id="insp-char-bio" class="quiet xs-text" hidden></p>
+                  </div>
+
+                  <div class="insp-section">
+                    <label class="insp-label"><span data-ar="تخصيص لهجة لهذا السطر" data-en="Line dialect override"></span>
+                      <select id="line-accent"></select>
+                    </label>
+                    <div class="chain-box">
+                      <span class="xs-text quiet" data-ar="اللهجة الفعّالة:" data-en="Effective dialect:"></span>
+                      <span id="line-resolved" class="tag"></span>
+                      <small id="line-resolved-reason" class="quiet"></small>
+                    </div>
+                  </div>
+
+                  <div id="insp-tokens-box" class="insp-section" hidden>
+                    <span class="xs-text quiet" data-ar="رموز محمية (اضغط لإدراجها في الترجمة):" data-en="Protected tokens (click to insert):"></span>
+                    <div id="insp-tokens" class="token-pills"></div>
+                  </div>
+
+                  <div id="insp-issues-box" class="insp-section" hidden>
+                    <span class="xs-text quiet" data-ar="ملاحظات الفحص:" data-en="Validation notes:"></span>
+                    <p id="insp-issue-text" class="issue-box"></p>
+                  </div>
+
+                  <div class="insp-section meta-box">
+                    <div class="meta-row"><span data-ar="المفتاح:" data-en="Key:"></span><bdi id="insp-key" dir="ltr"></bdi></div>
+                    <div class="meta-row"><span data-ar="الملف:" data-en="File:"></span><bdi id="line-file" dir="ltr"></bdi></div>
+                    <div class="meta-row"><span data-ar="النوع:" data-en="Type:"></span><span id="insp-type"></span></div>
+                  </div>
+
+                  <div class="insp-actions">
+                    <button type="button" id="insp-retranslate" class="btn sm" data-idle data-ar="إعادة ترجمة هذا السطر" data-en="Retranslate line"></button>
+                    <button type="button" id="insp-open-char" class="btn ghost sm" hidden data-ar="فتح بطاقة الشخصية" data-en="Open character sheet"></button>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 4. GLOBAL DIALECT LIBRARY (ALWAYS ACCESSIBLE) ==================== -->
+        <section id="page-dialects" class="page flex-page" hidden>
+          <div class="subbar">
+            <div class="subbar-start">
+              <h1 tabindex="-1" data-ar="مكتبة اللهجات" data-en="Dialect Library"></h1>
+              <span class="quiet sm-text"><bdi id="accent-folder" class="path" dir="ltr"></bdi></span>
+            </div>
+            <div class="subbar-end">
+              <button type="button" id="btn-new-dialect" class="btn primary sm" data-ar="+ لهجة جديدة" data-en="+ New dialect"></button>
+              <button type="button" id="reload-accents" class="btn sm" data-ar="إعادة تحميل" data-en="Reload"></button>
+            </div>
+          </div>
+
+          <div id="broken-accents-alert" class="banner danger compact" hidden>
+            <strong data-ar="ملفات لهجات بها أخطاء:" data-en="Broken dialect files:"></strong>
+            <ul id="broken-accents-list" class="broken-list" dir="ltr"></ul>
+          </div>
+
+          <div class="dialect-split">
+            <aside class="panel-pane dialect-rail">
+              <div class="pane-tools">
+                <input id="dialect-search" type="search" dir="auto" data-ar-hint="بحث في اللهجات…" data-en-hint="Search dialects…" data-ar-label="بحث في اللهجات" data-en-label="Search dialects">
+              </div>
+              <ul id="accents" class="dialect-list" data-ar-label="قائمة اللهجات" data-en-label="Dialects list"></ul>
+            </aside>
+
+            <div id="dialect-editor" class="panel-pane dialect-editor">
+              <div class="de-head">
+                <div class="de-title">
+                  <h2 id="de-name"></h2>
+                  <div class="de-meta">
+                    <bdi id="de-id" class="mono-num quiet" dir="ltr"></bdi>
+                    <span id="de-origin-badge" class="pill"></span>
+                    <span id="de-valid-badge" class="pill"></span>
+                  </div>
+                </div>
+                <div class="btn-group">
+                  <button type="button" id="de-make-default" class="btn sm" hidden></button>
+                  <button type="button" id="de-duplicate" class="btn sm" data-ar="نسخ" data-en="Duplicate"></button>
+                  <button type="button" id="de-reset" class="btn sm" hidden data-ar="استعادة الأصل" data-en="Reset"></button>
+                  <button type="button" id="de-delete" class="btn danger sm" hidden data-ar="حذف" data-en="Delete"></button>
+                  <button type="button" id="de-save" class="btn primary sm" data-ar="حفظ التعديلات" data-en="Save changes"></button>
+                </div>
+              </div>
+
+              <div id="de-validation-box" class="notice danger" hidden></div>
+
+              <div id="de-tabs" class="seg-tabs bar-tabs" role="tablist">
+                <button type="button" role="tab" data-dtab="rules" aria-selected="true" data-ar="القواعد والكلمات" data-en="Rules &amp; Guidance"></button>
+                <button type="button" role="tab" data-dtab="lexicon"><span data-ar="القاموس" data-en="Lexicon"></span> <b id="de-lex-count">0</b></button>
+                <button type="button" role="tab" data-dtab="examples"><span data-ar="الأمثلة" data-en="Examples"></span> <b id="de-ex-count">0</b></button>
+              </div>
+
+              <div class="de-scroll">
+                <!-- Subtab: Rules & Guidance with compact chip tags (NO 4743px bullet wall!) -->
+                <div id="dtab-rules" class="dtab">
+                  <div class="two-col">
+                    <label class="field"><span data-ar="اسم اللهجة" data-en="Dialect name"></span><input id="de-field-name" dir="auto"></label>
+                    <label class="field"><span data-ar="وصف مختصر" data-en="Short summary"></span><input id="de-field-summary" dir="auto"></label>
+                  </div>
+                  <label class="field"><span data-ar="توجيهات الأسلوب للمترجم" data-en="System guidance for translator"></span><textarea id="de-field-guidance" dir="auto" rows="3"></textarea></label>
+
+                  <div class="two-col">
+                    <div class="chip-editor-card">
+                      <label class="chip-editor-label" data-ar="كلمات مميّزة للهجة (Markers)" data-en="Dialect markers"></label>
+                      <div id="chips-markers" class="chip-wrap"></div>
+                      <div class="chip-add-row">
+                        <input id="add-markers" dir="auto" data-ar-hint="أضف كلمة واضغط Enter…" data-en-hint="Add word + Enter…" data-ar-label="إضافة كلمة مميزة" data-en-label="Add marker word">
+                        <button type="button" class="btn xs" data-chip-add="markers">+</button>
+                      </div>
+                    </div>
+                    <div class="chip-editor-card">
+                      <label class="chip-editor-label" data-ar="كلمات ممنوعة (فصحى أو لهجة أخرى)" data-en="Forbidden words"></label>
+                      <div id="chips-forbidden" class="chip-wrap"></div>
+                      <div class="chip-add-row">
+                        <input id="add-forbidden" dir="auto" data-ar-hint="أضف كلمة ممنوعة واضغط Enter…" data-en-hint="Add forbidden word + Enter…" data-ar-label="إضافة كلمة ممنوعة" data-en-label="Add forbidden word">
+                        <button type="button" class="btn xs" data-chip-add="forbidden">+</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="chip-editor-card">
+                    <label class="chip-editor-label" data-ar="قواعد اللهجة (Grammar rules)" data-en="Grammar rules"></label>
+                    <div id="chips-grammar" class="rule-rows"></div>
+                    <div class="chip-add-row">
+                      <input id="add-grammar" dir="auto" data-ar-hint="أضف قاعدة جديدة واضغط Enter…" data-en-hint="Add grammar rule + Enter…" data-ar-label="إضافة قاعدة" data-en-label="Add grammar rule">
+                      <button type="button" class="btn xs" data-chip-add="grammar">+</button>
+                    </div>
+                  </div>
+
+                  <div class="two-col">
+                    <div class="chip-editor-card">
+                      <label class="chip-editor-label" data-ar="عبارات مفضّلة" data-en="Preferred phrases"></label>
+                      <div id="chips-preferred_phrases" class="chip-wrap"></div>
+                      <div class="chip-add-row">
+                        <input id="add-preferred_phrases" dir="auto" data-ar-hint="أضف عبارة…" data-en-hint="Add phrase…" data-ar-label="إضافة عبارة مفضلة" data-en-label="Add preferred phrase">
+                        <button type="button" class="btn xs" data-chip-add="preferred_phrases">+</button>
+                      </div>
+                    </div>
+                    <div class="chip-editor-card">
+                      <label class="chip-editor-label" data-ar="عبارات يُتجنب استخدامها" data-en="Phrases to avoid"></label>
+                      <div id="chips-avoid_phrases" class="chip-wrap"></div>
+                      <div class="chip-add-row">
+                        <input id="add-avoid_phrases" dir="auto" data-ar-hint="أضف عبارة…" data-en-hint="Add phrase…" data-ar-label="إضافة عبارة ممنوعة" data-en-label="Add avoid phrase">
+                        <button type="button" class="btn xs" data-chip-add="avoid_phrases">+</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Subtab: Structured Lexicon Table -->
+                <div id="dtab-lexicon" class="dtab" hidden>
+                  <div class="table-toolbar">
+                    <span class="quiet sm-text" data-ar="ترجمة الكلمات المتكررة من الإنجليزية أو الفصحى إلى هذه اللهجة." data-en="Map frequent English or MSA terms to this dialect."></span>
+                    <button type="button" id="de-add-lex" class="btn sm" data-ar="+ إضافة كلمة" data-en="+ Add entry"></button>
+                  </div>
+                  <div class="table-wrap">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th>English</th>
+                          <th data-ar="الفصحى" data-en="Standard Arabic"></th>
+                          <th data-ar="في هذه اللهجة" data-en="In this dialect"></th>
+                          <th class="col-act"></th>
+                        </tr>
+                      </thead>
+                      <tbody id="de-lex-body"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Subtab: Structured Examples Table -->
+                <div id="dtab-examples" class="dtab" hidden>
+                  <div class="table-toolbar">
+                    <span class="quiet sm-text" data-ar="أمثلة حقيقية يتعلم منها المترجم نبرة هذه اللهجة." data-en="Concrete examples teaching the translator this dialect's tone."></span>
+                    <button type="button" id="de-add-ex" class="btn sm" data-ar="+ إضافة مثال" data-en="+ Add example"></button>
+                  </div>
+                  <div id="de-ex-list" class="examples-edit-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 5. PROVIDERS & MODELS ==================== -->
+        <section id="page-providers" class="page flex-page" hidden>
+          <div class="subbar">
+            <div class="subbar-start">
+              <h1 tabindex="-1" data-ar="المزوّدات والنماذج" data-en="Providers &amp; Models"></h1>
+            </div>
+            <div class="subbar-end">
+              <button type="button" id="btn-add-provider" class="btn primary sm" data-ar="+ إضافة مزوّد" data-en="+ Add provider"></button>
+            </div>
+          </div>
+
+          <div class="prov-layout">
+            <!-- Model Roles Assignment Bar (Translator / Fixer / Director) -->
+            <section class="card roles-card">
+              <div class="card-head compact">
+                <h2 data-ar="توزيع أدوار النماذج" data-en="Model Roles"></h2>
+                <span class="quiet sm-text" data-ar="يمكنك تعيين مزوّد ونموذج مستقل لكل دور." data-en="Assign an independent provider and model to each role."></span>
+              </div>
+              <div class="roles-grid">
+                <div class="role-box">
+                  <div class="role-title"><strong data-ar="المترجم الأساسي" data-en="Translator"></strong><span class="pill accent" data-ar="مطلوب" data-en="Required"></span></div>
+                  <select id="role-tr-prov" data-ar-label="مزوّد المترجم" data-en-label="Translator provider"></select>
+                  <input id="role-tr-model" dir="ltr" list="dl-tr-models" spellcheck="false" data-ar-hint="اسم النموذج…" data-en-hint="Model ID…" data-ar-label="نموذج المترجم" data-en-label="Translator model">
+                  <datalist id="dl-tr-models"></datalist>
+                </div>
+                <div class="role-box">
+                  <div class="role-title"><strong data-ar="المصحّح (Fixer)" data-en="Fixer / Repair"></strong><span class="pill" data-ar="اختياري" data-en="Optional"></span></div>
+                  <select id="role-fx-prov" data-ar-label="مزوّد المصحح" data-en-label="Fixer provider"></select>
+                  <input id="role-fx-model" dir="ltr" list="dl-fx-models" spellcheck="false" data-ar-hint="نفس المترجم أو مخصص…" data-en-hint="Same as translator or custom…" data-ar-label="نموذج المصحح" data-en-label="Fixer model">
+                  <datalist id="dl-fx-models"></datalist>
+                </div>
+                <div class="role-box">
+                  <div class="role-title"><strong data-ar="المخرج (التعرّف على اللعبة)" data-en="Director (Discovery)"></strong><span class="pill" data-ar="اختياري" data-en="Optional"></span></div>
+                  <select id="role-dr-prov" data-ar-label="مزوّد المخرج" data-en-label="Director provider"></select>
+                  <input id="role-dr-model" dir="ltr" list="dl-dr-models" spellcheck="false" data-ar-hint="نفس المترجم أو مخصص…" data-en-hint="Same as translator or custom…" data-ar-label="نموذج المخرج" data-en-label="Director model">
+                  <datalist id="dl-dr-models"></datalist>
+                </div>
+              </div>
+              <p id="role-translate-only-note" class="notice warn sm-text" hidden data-ar="نموذج الترجمة المختار يترجم إلى الفصحى سطراً بسطر فقط. يُنصح بتعيين مصحّح ومخرج منفصلين (مثل Gemini أو Qwen)." data-en="This translator model only translates line-by-line to MSA. Assign separate Fixer and Director models for dialects and discovery."></p>
+            </section>
+
+            <!-- Provider Rail + Detail Pane -->
+            <div class="prov-split">
+              <aside class="panel-pane prov-rail">
+                <ul id="provider-list" class="prov-list"></ul>
+              </aside>
+
+              <div id="provider-detail" class="panel-pane prov-detail">
+                <div class="card-head">
+                  <div>
+                    <h2 id="pv-heading"></h2>
+                    <bdi id="pv-id" class="mono-num quiet" dir="ltr"></bdi>
+                  </div>
+                  <div class="btn-group">
+                    <button type="button" id="pv-test" class="btn sm" data-ar="اختبار الاتصال" data-en="Test connection"></button>
+                    <button type="button" id="pv-fetch" class="btn sm" data-ar="جلب النماذج" data-en="Fetch models"></button>
+                    <button type="button" id="pv-delete" class="btn danger sm" data-ar="حذف" data-en="Delete"></button>
+                    <button type="button" id="pv-save" class="btn primary sm" data-ar="حفظ المزوّد" data-en="Save provider"></button>
+                  </div>
+                </div>
+
+                <div id="pv-test-result" class="notice" hidden></div>
+
+                <div class="form-grid-3">
+                  <label class="field"><span data-ar="الاسم" data-en="Name"></span><input id="pv-name" dir="auto"></label>
+                  <label class="field"><span data-ar="النوع" data-en="Kind"></span>
+                    <select id="pv-kind" dir="ltr">
+                      <option value="lm_studio">LM Studio</option>
+                      <option value="ollama">Ollama</option>
+                      <option value="gemini">Google Gemini</option>
+                      <option value="nvidia">NVIDIA NIM</option>
+                      <option value="open_ai_compat">OpenAI-Compatible</option>
+                      <option value="anthropic">Anthropic</option>
+                    </select>
+                  </label>
+                  <label class="field span-3"><span data-ar="عنوان الخادم (Base URL)" data-en="Base URL"></span><input id="pv-url" dir="ltr" spellcheck="false"></label>
+                  <label class="field"><span data-ar="حد الطلبات / دقيقة (RPM)" data-en="Rate limit (RPM)"></span><input id="pv-rpm" type="number" min="0" max="10000" dir="ltr"></label>
+                  <label class="field"><span data-ar="مهلة الرد (ثانية)" data-en="Timeout (sec)"></span><input id="pv-timeout" type="number" min="10" max="1800" dir="ltr"></label>
+                  <label class="field"><span data-ar="الوكلاء الافتراضيون" data-en="Default workers"></span><input id="pv-workers" type="number" min="1" max="32" dir="ltr"></label>
+                  <label class="field"><span data-ar="أقصى توكنات للرد (Max Tokens)" data-en="Max tokens"></span><input id="pv-max-tokens" type="number" min="512" max="65536" dir="ltr"></label>
+                </div>
+
+                <!-- Multi-Key Pool Section -->
+                <div class="sub-section">
+                  <div class="sub-head">
+                    <h3 data-ar="مفاتيح API (تدعم التناوب التلقائي)" data-en="API Keys (supports rotation pool)"></h3>
+                    <span class="quiet xs-text" data-ar="محفوظة بأمان في Windows Credential Manager." data-en="Stored securely in Windows Credential Manager."></span>
+                  </div>
+                  <div class="table-wrap">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th data-ar="التسمية" data-en="Label"></th>
+                          <th data-ar="المفتاح" data-en="Key"></th>
+                          <th data-ar="مفعّل" data-en="Enabled"></th>
+                          <th class="col-act"></th>
+                        </tr>
+                      </thead>
+                      <tbody id="pv-keys-body"></tbody>
+                    </table>
+                  </div>
+                  <form id="pv-add-key-form" class="inline-row key-add-row">
+                    <input id="pv-key-label" dir="auto" data-ar-hint="تسمية (مثل حساب 1)" data-en-hint="Label (e.g. Key 1)" data-ar-label="تسمية المفتاح" data-en-label="Key label">
+                    <div class="secret-wrap">
+                      <input id="pv-key-secret" type="password" dir="ltr" autocomplete="off" data-ar-hint="الصق مفتاح API هنا…" data-en-hint="Paste API key…" data-ar-label="مفتاح API" data-en-label="API key">
+                      <button type="button" id="pv-key-reveal" class="btn ghost xs" data-ar-label="إظهار أو إخفاء المفتاح" data-en-label="Show or hide key">👁</button>
+                    </div>
+                    <button type="submit" id="pv-key-add-btn" class="btn sm" data-ar="إضافة مفتاح" data-en="Add key"></button>
+                  </form>
+                </div>
+
+                <!-- Cached & Fetched Models -->
+                <div class="sub-section">
+                  <div class="sub-head">
+                    <h3 data-ar="النماذج المتاحة" data-en="Available Models"></h3>
+                    <input id="pv-model-filter" type="search" dir="ltr" class="sm-search" data-ar-hint="تصفية النماذج…" data-en-hint="Filter models…" data-ar-label="تصفية النماذج" data-en-label="Filter models">
+                  </div>
+                  <div id="pv-models-chips" class="model-chips"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 6. PUBLISH ==================== -->
+        <section id="page-publish" class="page" hidden>
+          <div class="page-wrap">
+            <div id="pack-empty" class="empty-state" hidden>
+              <h1 tabindex="-1" data-ar="نشر حزمة الترجمة" data-en="Publish Translation Pack"></h1>
+              <p class="quiet" data-ar="اختر لعبة أولاً من «المشاريع» لتبني لها حزمة ترجمة." data-en="Choose a game in Projects first to build a translation pack for it."></p>
+              <button type="button" class="btn primary" data-page="projects" data-ar="اختيار لعبة" data-en="Choose a game"></button>
+            </div>
+
+            <form id="pack-form" class="publish-grid" hidden>
+              <!-- Main configuration column -->
+              <div class="pub-main">
+                <h1 tabindex="-1" data-ar="نشر حزمة الترجمة" data-en="Publish Translation Pack"></h1>
+
+                <section class="card">
+                  <h2 data-ar="مصدر الحزمة" data-en="Pack Source"></h2>
+                  <div role="radiogroup">
+                    <label class="check-row"><input type="radio" name="source" value="project"><span><b data-ar="السطور المترجمة في هذا المشروع" data-en="Translated lines from this project"></b><small id="pack-lines"></small></span></label>
+                    <label class="check-row"><input type="radio" name="source" value="files"><span><b data-ar="ملفات لعبة مترجمة جاهزة" data-en="Pre-translated game files"></b><small data-ar="لألعاب عُدّلت خارج البرنامج. الحزمة تحفظ الفروق فقط." data-en="For externally patched games. The pack stores diffs only."></small></span></label>
+                  </div>
+                  <div id="pack-files" class="sub-box" hidden>
+                    <div class="btn-group">
+                      <button type="button" id="choose-files" class="btn sm" data-idle data-ar="اختيار الملفات المترجمة…" data-en="Choose translated files…"></button>
+                      <button type="button" id="choose-originals" class="btn sm" data-idle data-ar="مجلد الملفات الأصلية…" data-en="Originals folder…"></button>
+                    </div>
+                    <p class="quiet xs-text" data-ar="مجلد الأصل مطلوب إذا كانت اللعبة المثبتة مترجمة بالفعل." data-en="Originals folder is required if the installed game is already patched."></p>
+                    <ul id="file-list" class="paths" dir="ltr"></ul>
+                    <p id="originals-line" class="quiet sm-text" hidden><span data-ar="مجلد الأصل:" data-en="Originals:"></span> <bdi id="originals-path" class="path" dir="ltr"></bdi></p>
+                  </div>
+                </section>
+
+                <section class="card">
+                  <h2 data-ar="بيانات الحزمة" data-en="Pack Metadata"></h2>
+                  <div class="form-grid-3">
+                    <label class="field span-3"><span data-ar="اسم اللعبة" data-en="Game title"></span><input name="title" dir="auto" autocomplete="off"><small data-ar="يتعرف برنامج التثبيت على اللعبة بهذا الاسم." data-en="The installer matches the game using this title."></small></label>
+                    <label class="field"><span data-ar="لغة الترجمة" data-en="Locale"></span><input name="locale" dir="ltr" autocomplete="off"></label>
+                    <label class="field"><span data-ar="الإصدار" data-en="Release"></span><input name="release" dir="ltr" autocomplete="off"></label>
+                  </div>
+                </section>
+
+                <section id="install-options" class="card">
+                  <h2 data-ar="خيارات العرض داخل اللعبة" data-en="In-Game Rendering"></h2>
+                  <p id="no-font-note" class="notice warn sm-text" hidden data-ar="لا يُضاف خط عربي تلقائياً لهذا المحرك. جرّب الترجمة داخل اللعبة قبل نشرها." data-en="No Arabic font is injected for this engine. Test inside the game before publishing."></p>
+                  <div class="form-grid-3">
+                    <label class="field span-2"><span data-ar="مكان التثبيت" data-en="Install slot"></span><select name="target_lang"></select><small id="slot-note"></small></label>
+                    <label id="width-field" class="field"><span data-ar="أقصى حروف بالسطر" data-en="Max line width"></span><input type="number" name="shape_width" min="10" max="200" dir="ltr"></label>
+                  </div>
+                  <label class="check-row"><input type="checkbox" name="shape"><span><b data-ar="وصل الحروف العربية وعكس اتجاهها" data-en="Shape and reverse Arabic letters"></b><small data-ar="فعّله فقط للألعاب التي تعرض العربية بحروف منفصلة أو معكوسة." data-en="Enable only for engines lacking native Arabic RTL shaping."></small></span></label>
+                  <label id="font-field" class="check-row"><input type="checkbox" name="replace_font"><span><b data-ar="استبدال خطوط اللعبة بخط عربي (أميري)" data-en="Replace game fonts with Arabic font (Amiri)"></b><small data-ar="للألعاب التي لا يحتوي خطها الأصلي على حروف عربية." data-en="For games whose bundled font has no Arabic glyphs."></small></span></label>
+                </section>
+              </div>
+
+              <!-- Sticky Summary & Action Card (ALWAYS above the fold!) -->
+              <aside class="pub-side">
+                <div class="card sticky-card">
+                  <h2 data-ar="جاهزية النشر" data-en="Publish Readiness"></h2>
+                  <ul id="pub-checklist" class="checklist"></ul>
+                  <p id="pack-blocked" class="notice warn sm-text" hidden></p>
+                  <button type="button" id="pack-fix" class="btn sm full" hidden data-ar="إكمال الخطوة الناقصة" data-en="Go fix this"></button>
+                  <button type="button" id="save-pack" class="btn primary lg full" data-ar="حفظ حزمة الترجمة (ZIP)…" data-en="Save Pack as ZIP…"></button>
+
+                  <!-- Direct Install & Restore inside Studio -->
+                  <div id="direct-install-box" class="direct-install-box">
+                    <div class="install-box-head">
+                      <h3 data-ar="التثبيت المباشر على اللعبة" data-en="Direct Game Install"></h3>
+                      <span id="pub-inst-badge" class="pill"></span>
+                    </div>
+                    <p id="pub-inst-meta" class="quiet xs-text"></p>
+                    <div id="pub-inst-result" class="notice sm-text" hidden></div>
+                    <div class="install-box-actions">
+                      <button type="button" id="install-direct-pack" class="btn ok-btn full" data-idle data-ar="تثبيت الترجمة مباشرة على اللعبة" data-en="Install directly to game"></button>
+                      <button type="button" id="restore-direct-pack" class="btn full" data-idle data-ar="استعادة الملفات الأصلية" data-en="Restore original files"></button>
+                      <button type="button" id="reset-install-record" class="btn danger sm full" data-idle hidden data-ar="إعادة ضبط سجل التثبيت…" data-en="Reset install record…"></button>
+                    </div>
+                  </div>
+
+                  <details id="upload" class="upload-box">
+                    <summary data-ar="رفع إلى قاعدة بيانات الترجمات" data-en="Upload to Translation Catalog"></summary>
+                    <div class="upload-fields">
+                      <label class="field"><span data-ar="عنوان الخادم" data-en="Catalog URL"></span><input id="catalog-url" dir="ltr" spellcheck="false"></label>
+                      <label class="field"><span data-ar="رمز النشر" data-en="Publish token"></span><input id="catalog-token" type="password" dir="ltr" autocomplete="off"><small id="token-note"></small></label>
+                      <button type="button" id="upload-pack" class="btn full" data-ar="رفع الحزمة" data-en="Upload pack"></button>
+                      <span id="upload-blocked" class="quiet xs-text"></span>
+                    </div>
+                  </details>
+                </div>
+              </aside>
             </form>
           </div>
-          <div id="person" tabindex="-1"></div>
-        </div>
+        </section>
+      </main>
 
-        <div id="tab-voices" class="tab" role="tabpanel">
-          <p class="lead" data-ar="لهجة المجموعة أو المكان تنطبق على كل من ينتمي إليها، ما لم يكن للشخصية لهجة خاصة." data-en="A group or place dialect applies to everyone in it, unless a character has a dialect of their own."></p>
-          <input id="group-search" type="search" dir="auto" data-ar-hint="بحث في المجموعات والأماكن وأعضائها" data-en-hint="Search groups, places and members" data-ar-label="بحث في المجموعات والأماكن" data-en-label="Search groups and places">
-          <div class="two">
-            <section>
-              <h2 data-ar="المجموعات" data-en="Groups"></h2>
-              <p id="groups-summary" class="quiet"></p>
-              <ul id="groups-grid" class="assign"></ul>
-              <form id="group-form" class="row">
-                <label class="grow"><span class="hidden-text" data-ar="اسم المجموعة" data-en="Group name"></span><input id="group-name" dir="auto" autocomplete="off" data-ar-hint="مجموعة جديدة (مثل pirates)" data-en-hint="New group (e.g. pirates)"></label>
-                <label><span class="hidden-text" data-ar="لهجة المجموعة" data-en="Group's dialect"></span><select id="group-accent"></select></label>
-                <button id="group-add" data-ar="إضافة" data-en="Add"></button>
-              </form>
-            </section>
-            <section>
-              <h2 data-ar="الأماكن" data-en="Places"></h2>
-              <p id="places-summary" class="quiet"></p>
-              <ul id="places-grid" class="assign"></ul>
-              <form id="place-form" class="row">
-                <label class="grow"><span class="hidden-text" data-ar="اسم المكان" data-en="Place name"></span><input id="place-name" dir="auto" autocomplete="off" data-ar-hint="مكان جديد (مثل harbor)" data-en-hint="New place (e.g. harbor)"></label>
-                <label><span class="hidden-text" data-ar="لهجة المكان" data-en="Place dialect"></span><select id="place-accent"></select></label>
-                <button id="place-add" data-ar="إضافة" data-en="Add"></button>
-              </form>
-            </section>
-          </div>
-        </div>
-
-        <div id="tab-library" class="tab" role="tabpanel">
-          <p class="lead" data-ar="كل لهجة لها قواعدها وقاموسها وأمثلتها، وهي ما يستعين به المترجم. اختر لهجة لتقرأها أو تعدّلها." data-en="Each dialect has its own rules, lexicon and examples, which the translator works from. Pick one to read or edit it."></p>
-          <div class="library">
-            <ul id="accents" data-ar-label="اللهجات" data-en-label="Dialects"></ul>
-            <div id="accent-detail"></div>
-          </div>
-          <label class="row"><span data-ar="عند التعارض، الأولوية:" data-en="When they disagree, priority goes:"></span>
-            <select id="dialect-priority" class="auto">
-              <option value="character,group,place" data-ar="الشخصية ثم المجموعة ثم المكان" data-en="Character, then group, then place"></option>
-              <option value="character,place,group" data-ar="الشخصية ثم المكان ثم المجموعة" data-en="Character, then place, then group"></option>
-              <option value="group,character,place" data-ar="المجموعة ثم الشخصية ثم المكان" data-en="Group, then character, then place"></option>
-              <option value="group,place,character" data-ar="المجموعة ثم المكان ثم الشخصية" data-en="Group, then place, then character"></option>
-              <option value="place,character,group" data-ar="المكان ثم الشخصية ثم المجموعة" data-en="Place, then character, then group"></option>
-              <option value="place,group,character" data-ar="المكان ثم المجموعة ثم الشخصية" data-en="Place, then group, then character"></option>
-            </select>
-          </label>
-          <div class="row">
-            <button type="button" id="reload-accents" data-ar="إعادة تحميل ملفات اللهجات" data-en="Reload dialect files"></button>
-            <span class="quiet" data-ar="مجلد اللهجات المخصصة:" data-en="Custom dialects folder:"></span>
-            <bdi id="accent-folder" class="path" dir="ltr"></bdi>
-          </div>
-        </div>
-
-        <div id="tab-game" class="tab" role="tabpanel">
-          <label class="check"><input type="checkbox" id="online"><span><b data-ar="البحث في ويكي اللعبة على الإنترنت" data-en="Look the game up in its online wiki"></b><small id="online-note"></small></span></label>
-          <div id="wiki">
-            <h2 data-ar="الويكي المستخدم" data-en="The wiki used"></h2>
-            <p class="row"><button type="button" id="open-wiki" class="link" dir="auto"></button> <span id="wiki-provider" class="quiet"></span> <button type="button" id="other-wiki" class="link" data-ar="استخدام ويكي آخر" data-en="Use another wiki"></button></p>
-            <p id="wiki-summary" dir="auto"></p>
-          </div>
-          <h2 data-ar="ملاحظاتك للمترجم" data-en="Your notes for the translator"></h2>
-          <div class="two">
-            <label><span data-ar="عن اللعبة وأسلوبها" data-en="About the game and its style"></span><textarea id="notes" dir="auto" rows="6"></textarea></label>
-            <label><span data-ar="مصطلحات ثابتة، كل مصطلح في سطر" data-en="Fixed terms, one per line"></span><textarea id="glossary" dir="auto" rows="6" placeholder="Lighthouse = المنارة"></textarea></label>
-          </div>
-          <details id="places"><summary id="places-title"></summary><ul id="place-list"></ul></details>
-          <details id="know-log"><summary data-ar="سجل العمل" data-en="Work log"></summary><pre dir="ltr" tabindex="0"></pre></details>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3: translate and review -->
-    <section id="page-review" class="page" hidden>
-      <header class="page-head">
-        <h1 tabindex="-1" data-ar="الترجمة والمراجعة" data-en="Translate and review"></h1>
-        <div id="run-actions" class="row">
-          <span id="saved" class="quiet" role="status"></span>
-          <button type="button" id="export-lines" data-ar="حفظ الملف المترجم…" data-en="Save the translated file…"></button>
-          <button type="button" id="check" data-idle data-ar="فحص الترجمات" data-en="Check translations"></button>
-          <button type="button" id="redo" data-idle></button>
-          <button type="button" id="translate" class="primary" data-idle></button>
-        </div>
-      </header>
-      <div id="review-empty" class="empty">
-        <p data-ar="لا توجد سطور بعد. استخرج نصوص اللعبة أولاً، ثم ارجع إلى هنا." data-en="There are no lines yet. Extract the game's text first, then come back."></p>
-        <button type="button" class="primary" data-go="home" data-ar="الذهاب إلى اللعبة" data-en="Go to the game"></button>
-      </div>
-      <div id="review-body">
-        <p id="need-model" class="notice" hidden><span data-ar="لا يمكن الترجمة قبل اختيار نموذج الترجمة." data-en="Choose a translation model before translating."></span> <button type="button" data-go="model" data-ar="إعداد النموذج" data-en="Set up the model"></button></p>
-        <div id="report" hidden>
-          <p id="report-text"></p>
-          <button type="button" id="answer"></button>
-          <button type="button" id="report-close" data-ar="إغلاق" data-en="Dismiss"></button>
-        </div>
-        <div class="meter" id="meter" aria-hidden="true"><i class="passed"></i><i class="review"></i><i class="failed"></i><i class="rest"></i></div>
-        <div id="tools">
-          <div id="filters" class="segmented" role="group" data-ar-label="عرض السطور" data-en-label="Show lines"></div>
-          <input id="search" type="search" dir="auto" data-ar-hint="بحث في النص أو المفتاح (Ctrl+F)" data-en-hint="Search text or key (Ctrl+F)" data-ar-label="بحث" data-en-label="Search">
-          <select id="by-character" data-ar-label="سطور شخصية" data-en-label="A character's lines"></select>
-          <details id="types-box" class="pop">
-            <summary data-ar="ما الذي يُترجم؟" data-en="What to translate"></summary>
-            <div id="types" role="group" data-ar-label="أنواع النصوص التي تُترجم" data-en-label="Types of text to translate"></div>
-          </details>
-        </div>
-        <details id="log"><summary data-ar="سجل العمل" data-en="Work log"></summary><pre dir="ltr" tabindex="0"></pre></details>
-        <div id="lines"></div>
-        <div id="line-tools" role="group" data-ar-label="السطر الحالي" data-en-label="Current line">
-          <span id="line-hint" class="quiet" data-ar="اختر سطراً لتغيير شخصيته أو لهجته." data-en="Pick a line to change its character or dialect."></span>
-          <label><span data-ar="الشخصية" data-en="Character"></span><input id="line-character" dir="auto" list="character-names" autocomplete="off"></label>
-          <label><span data-ar="اللهجة" data-en="Dialect"></span><select id="line-accent"></select></label>
-          <span id="line-resolved" class="tag" hidden></span>
-          <bdi id="line-file" class="path" dir="ltr"></bdi>
-        </div>
-        <div id="pager">
-          <button type="button" id="page-back" data-ar="السابق" data-en="Previous"></button>
-          <label><span data-ar="صفحة" data-en="Page"></span><input id="page-number" type="number" min="1" dir="ltr"><span id="page-count"></span></label>
-          <button type="button" id="page-next" data-ar="التالي" data-en="Next"></button>
-          <span class="grow"></span>
-          <button type="button" id="select-all" data-idle></button>
-          <button type="button" id="select-none" data-idle data-ar="إلغاء تحديدها" data-en="Deselect them"></button>
-          <details class="pop up">
-            <summary data-ar="اختصارات" data-en="Shortcuts"></summary>
-            <dl id="keys">
-              <div><dt dir="ltr">Ctrl+Enter</dt><dd data-ar="اعتماد السطر والانتقال للتالي" data-en="Accept and go to the next line"></dd></div>
-              <div><dt dir="ltr">Ctrl+↓ / Ctrl+↑</dt><dd data-ar="السطر التالي أو السابق" data-en="Next or previous line"></dd></div>
-              <div><dt dir="ltr">F6</dt><dd data-ar="شخصية السطر ولهجته، ثم العودة للترجمة" data-en="The line's character and dialect, then back to the text"></dd></div>
-              <div><dt dir="ltr">Ctrl+F</dt><dd data-ar="البحث" data-en="Search"></dd></div>
-              <div><dt dir="ltr">Alt+1 … Alt+4</dt><dd data-ar="الانتقال بين الخطوات" data-en="Move between steps"></dd></div>
-            </dl>
-          </details>
-        </div>
-      </div>
-    </section>
-
-    <!-- 4: publish -->
-    <section id="page-pack" class="page" hidden>
-      <h1 tabindex="-1" data-ar="نشر حزمة الترجمة" data-en="Publish a translation pack"></h1>
-      <div id="pack-empty" class="empty">
-        <p data-ar="اختر لعبة أولاً لتبني لها حزمة ترجمة." data-en="Choose a game first to build a translation pack for it."></p>
-        <button type="button" class="primary" data-go="home" data-ar="اختيار لعبة" data-en="Choose a game"></button>
-      </div>
-      <form id="pack-form">
-        <h2 id="content-title" data-ar="ما الذي يدخل الحزمة؟" data-en="What goes into the pack?"></h2>
-        <div role="radiogroup" aria-labelledby="content-title">
-          <label class="check"><input type="radio" name="source" value="project"><span><b data-ar="السطور المترجمة في هذا المشروع" data-en="Translated lines from this project"></b><small id="pack-lines"></small></span></label>
-          <label class="check"><input type="radio" name="source" value="files"><span><b data-ar="ملفات لعبة مترجمة جاهزة" data-en="Finished translated game files"></b><small data-ar="لألعاب عُدّلت ملفاتها خارج البرنامج. الحزمة تحتوي على الفروق فقط." data-en="For games patched outside this app. The pack holds only the differences."></small></span></label>
-        </div>
-        <div id="pack-files">
-          <div class="row">
-            <button type="button" id="choose-files" data-idle data-ar="اختيار الملفات المترجمة…" data-en="Choose the translated files…"></button>
-            <button type="button" id="choose-originals" data-idle data-ar="مجلد الملفات الأصلية…" data-en="Originals folder…"></button>
-          </div>
-          <p class="quiet" data-ar="مجلد الملفات الأصلية مطلوب إذا كانت الملفات المترجمة موضوعة داخل مجلد اللعبة، أو كانت اللعبة المثبتة مترجمة بالفعل." data-en="The originals folder is required when the translated files are inside the game folder, or the installed game is already translated."></p>
-          <ul id="file-list" class="paths" dir="ltr"></ul>
-          <p id="originals-line" class="quiet" hidden><span data-ar="مجلد الملفات الأصلية:" data-en="Originals folder:"></span> <bdi id="originals-path" class="path" dir="ltr"></bdi></p>
-        </div>
-
-        <h2 data-ar="بيانات الحزمة" data-en="Pack details"></h2>
-        <div class="fields">
-          <label class="wide"><span data-ar="اسم اللعبة" data-en="Game name"></span><input name="title" dir="auto" autocomplete="off"><small data-ar="برنامج التثبيت يتعرف على اللعبة بهذا الاسم." data-en="The installer finds the game by this name."></small></label>
-          <label><span data-ar="لغة الترجمة" data-en="Translation language"></span><input name="locale" dir="ltr" autocomplete="off"></label>
-          <label><span data-ar="الإصدار" data-en="Release"></span><input name="release" dir="ltr" autocomplete="off"></label>
-        </div>
-
-        <div id="install-options">
-          <h2 data-ar="كيف تظهر داخل اللعبة؟" data-en="How it appears in the game"></h2>
-          <p id="no-font-note" class="notice" hidden data-ar="البرنامج لا يضيف خطاً عربياً لألعاب هذا المحرك. إذا لم يكن خط اللعبة يحتوي على حروف عربية فستظهر مربعات أو فراغات. جرّب الترجمة في اللعبة قبل نشرها." data-en="No Arabic font is added for this engine. If the game's font has no Arabic letters, boxes or blanks appear. Try it in the game before publishing."></p>
-          <div class="fields">
-            <label class="wide"><span data-ar="مكان الترجمة" data-en="Install as"></span><select name="target_lang"></select><small id="slot-note"></small></label>
-          </div>
-          <label class="check"><input type="checkbox" name="shape"><span><b data-ar="وصل الحروف العربية وعكس اتجاهها" data-en="Join and reverse Arabic letters"></b><small data-ar="فعّله فقط إذا كانت اللعبة تعرض العربية بحروف منفصلة أو معكوسة." data-en="Only for games that show Arabic with separate or reversed letters."></small></span></label>
-          <label id="width-field"><span data-ar="أقصى عدد حروف في السطر" data-en="Longest line, in letters"></span><input type="number" name="shape_width" min="10" max="200" dir="ltr"></label>
-          <label id="font-field" class="check"><input type="checkbox" name="replace_font"><span><b data-ar="استبدال خطوط اللعبة بخط عربي (أميري)" data-en="Replace the game's fonts with an Arabic font (Amiri)"></b><small data-ar="للألعاب التي لا يحتوي خطها على حروف عربية." data-en="For games whose font has no Arabic letters."></small></span></label>
-        </div>
-
-        <h2 data-ar="الحفظ والنشر" data-en="Save and publish"></h2>
-        <div class="row">
-          <button type="button" id="save-pack" class="primary" data-ar="حفظ كملف ZIP…" data-en="Save as ZIP…"></button>
-          <span id="pack-blocked" class="quiet"></span>
-          <button type="button" id="pack-fix" hidden data-ar="اذهب لإكمال ذلك" data-en="Take me there"></button>
-        </div>
-        <details id="upload">
-          <summary data-ar="رفع إلى قاعدة بيانات الترجمات" data-en="Upload to the translation database"></summary>
-          <div class="fields">
-            <label class="wide"><span data-ar="العنوان" data-en="Address"></span><input id="catalog-url" dir="ltr" spellcheck="false"></label>
-            <label class="wide"><span data-ar="رمز النشر" data-en="Publish token"></span><input id="catalog-token" type="password" dir="ltr" autocomplete="off"><small id="token-note"></small></label>
-          </div>
-          <div class="row"><button type="button" id="upload-pack" data-ar="رفع الحزمة" data-en="Upload the pack"></button> <span id="upload-blocked" class="quiet"></span></div>
-        </details>
-      </form>
-    </section>
-
-    <section id="page-model" class="page" hidden>
-      <h1 tabindex="-1" data-ar="نموذج الترجمة" data-en="Translation model"></h1>
-      <p class="lead" data-ar="LM Studio يعمل على جهازك ولا يحتاج مفتاحاً. المزوّدات السحابية ترسل نصوص اللعبة إلى خوادمها." data-en="LM Studio runs on this PC and needs no key. Hosted providers receive the game's text."></p>
-      <h2 data-ar="المزوّد" data-en="Provider"></h2>
-      <div id="provider-presets" class="row">
-        <button type="button" data-preset="lm-studio" data-ar="LM Studio (على جهازك)" data-en="LM Studio (on this PC)"></button>
-        <button type="button" data-preset="gemini-flash" data-ar="Gemini 2.5 Flash" data-en="Gemini 2.5 Flash"></button>
-        <button type="button" data-preset="gemini-pro" data-ar="Gemini 2.5 Pro" data-en="Gemini 2.5 Pro"></button>
-        <button type="button" data-preset="openrouter" data-ar="OpenRouter" data-en="OpenRouter"></button>
-      </div>
-      <div class="fields">
-        <label class="wide"><span data-ar="عنوان الخادم" data-en="Server address"></span><input id="model-url" dir="ltr" spellcheck="false"></label>
-        <form id="key-form" class="wide">
-          <label><span data-ar="مفتاح API (للمزوّدات السحابية)" data-en="API key (hosted providers)"></span><input id="model-key" type="password" dir="ltr" autocomplete="off"><small id="key-note"></small></label>
-          <div class="row"><button id="key-save" data-ar="حفظ المفتاح" data-en="Save the key"></button>
-          <button type="button" id="key-delete" data-ar="حذف المفتاح المحفوظ" data-en="Delete the saved key"></button></div>
-        </form>
-        <label class="wide"><span data-ar="اسم النموذج" data-en="Model name"></span><input id="model" dir="ltr" spellcheck="false"></label>
-      </div>
-      <div class="row">
-        <button type="button" id="find-models" data-idle data-ar="البحث عن النماذج" data-en="Find models"></button>
-        <button type="button" id="model-done" class="primary" data-go="review" data-ar="متابعة إلى الترجمة" data-en="Continue to translation" hidden></button>
-      </div>
-      <div id="models" role="radiogroup" data-ar-label="النماذج المتاحة" data-en-label="Available models"></div>
-      <div class="fields">
-        <label class="wide"><span data-ar="عدد السطور المترجمة بالتوازي (الوكلاء)" data-en="Agents working at once"></span><input id="workers" type="number" min="1" max="16" dir="ltr"><small data-ar="مع LM Studio لا يزيد عن قيمة Parallel للنموذج، والخدمات السحابية تتحمل 8 أو أكثر." data-en="With LM Studio stay within the model's Parallel value; hosted services can take 8 or more."></small></label>
-      </div>
-    </section>
-
-    <section id="page-file" class="page" hidden>
-      <h1 tabindex="-1" data-ar="ترجمة ملف واحد" data-en="Translate a single file"></h1>
-      <p class="lead" data-ar="لملف نصوص منفصل بدون لعبة: JSON (بما فيها المتداخل) وCSV وPO وXML وINI وLANG." data-en="For a loose text file without a game: JSON (including nested), CSV, PO, XML, INI and LANG."></p>
-      <div class="row">
-        <button type="button" id="open-file" data-idle data-ar="فتح ملف…" data-en="Open a file…"></button>
-        <button type="button" id="analyze-file" class="primary" data-ar="ترجمة سطوره" data-en="Translate its lines"></button>
-        <button type="button" id="export-file" data-ar="حفظ نسخة…" data-en="Save a copy…"></button>
-      </div>
-      <bdi id="file-path" class="path" dir="ltr"></bdi>
-      <textarea id="file-text" dir="auto" spellcheck="false" data-ar-label="محتوى الملف" data-en-label="File contents"></textarea>
-      <p id="file-empty" class="quiet" data-ar="افتح ملف نصوص ليظهر محتواه هنا، ثم اضغط «ترجمة سطوره»." data-en="Open a text file to see it here, then press Translate its lines."></p>
-    </section>
-  </main>
-
-  <div id="message" role="status"></div>
-  <div id="run-strip" hidden>
-    <span id="run-text" role="status"></span>
-    <progress id="run-progress" max="1"></progress>
-    <button type="button" id="pause"></button>
-    <button type="button" id="stop"></button>
-    <button type="button" id="stop-discovery"></button>
+      <!-- Subtle bottom toast status bar (only visible when message non-empty) -->
+      <div id="toast" role="status" hidden></div>
+    </div>
   </div>
 
   <datalist id="character-names"></datalist>
+
+  <!-- Confirmation Dialog -->
   <dialog id="ask" aria-labelledby="ask-text">
-    <form method="dialog">
+    <form method="dialog" class="modal-form">
       <p id="ask-text"></p>
-      <div class="row"><button value="yes" id="ask-yes" class="primary"></button><button value="no" id="ask-no" autofocus></button></div>
+      <div class="modal-actions">
+        <button value="yes" id="ask-yes" class="btn primary"></button>
+        <button value="no" id="ask-no" class="btn" autofocus></button>
+      </div>
     </form>
+  </dialog>
+
+  <!-- Option B: External AI Agent Pack Modal -->
+  <dialog id="modal-agent-pack" class="modal-lg" aria-labelledby="ap-title">
+    <div class="modal-head">
+      <h2 id="ap-title" data-ar="جسر الوكلاء الخارجيين (Agent Pack)" data-en="External AI Agent Pack Bridge"></h2>
+      <button type="button" class="btn ghost xs" data-close-modal="modal-agent-pack">×</button>
+    </div>
+    <p class="quiet sm-text" data-ar="صدّر ملفات مقسّمة مع القاموس واللهجات لتترجمها بـ Claude Code أو Gemini CLI أو Antigravity خلال دقائق، ثم أعد استيرادها لفحص الجودة والتجميع." data-en="Export sharded TSV packs with glossary &amp; dialects to translate via Claude Code, Gemini CLI, or Antigravity in minutes, then import back for full QA."></p>
+    <div class="two-col">
+      <div class="card inner-card">
+        <h3 data-ar="1. تصدير حزمة للوكيل" data-en="1. Export Agent Pack"></h3>
+        <label class="field"><span data-ar="عدد السطور في كل ملف (Shard)" data-en="Lines per shard"></span><input id="ap-shard-lines" type="number" min="20" max="1000" value="200" dir="ltr"></label>
+        <div class="field">
+          <span data-ar="مجلد التصدير (اختياري)" data-en="Output folder (optional)"></span>
+          <div class="inline-row">
+            <input id="ap-out-dir" dir="ltr" data-ar-hint="افتراضي داخل مجلد المشروع" data-en-hint="Default project work folder">
+            <button type="button" id="ap-pick-out" class="btn sm" data-ar="اختيار…" data-en="Browse…"></button>
+          </div>
+        </div>
+        <button type="button" id="ap-export-btn" class="btn primary full" data-idle data-ar="تصدير Agent Pack" data-en="Export Agent Pack"></button>
+        <div id="ap-export-result" class="result-box" hidden></div>
+      </div>
+
+      <div class="card inner-card">
+        <h3 data-ar="2. استيراد نتائج الوكيل" data-en="2. Import Agent Pack"></h3>
+        <p class="quiet xs-text" data-ar="اختر مجلد الحزمة (يقرأ shards/*.tsv) أو ملف .tsv واحد." data-en="Pick the pack folder (reads shards/*.tsv) or a single .tsv file."></p>
+        <div class="btn-group">
+          <button type="button" id="ap-import-folder" class="btn primary" data-idle data-ar="استيراد مجلد الحزمة…" data-en="Import pack folder…"></button>
+          <button type="button" id="ap-import-file" class="btn" data-idle data-ar="استيراد ملف TSV…" data-en="Import TSV file…"></button>
+        </div>
+        <div id="ap-import-result" class="result-box" hidden></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Option C: Cloud Batch API Modal -->
+  <dialog id="modal-cloud-batch" class="modal-md" aria-labelledby="cb-modal-title">
+    <div class="modal-head">
+      <h2 id="cb-modal-title" data-ar="الترجمة بالدفعات السحابية (Cloud Batch API)" data-en="Async Cloud Batch API"></h2>
+      <button type="button" class="btn ghost xs" data-close-modal="modal-cloud-batch">×</button>
+    </div>
+    <p class="quiet sm-text" data-ar="ارسل كل السطور المحددة كدفعة غير متزامنة (بدون حد RPM وبنصف التكلفة على Gemini / OpenAI / Anthropic)، ويمكنك إغلاق البرنامج والعودة لجمع النتائج." data-en="Submit all selected lines as an async cloud batch job (no RPM throttling, ~50% lower cost on Gemini / OpenAI / Anthropic). Persists across restarts."></p>
+    <div id="cb-modal-submit">
+      <label class="field"><span data-ar="عدد السطور في كل دفعة داخلية" data-en="Lines per batch request"></span><input id="cb-batch-lines" type="number" min="20" max="200" value="100" dir="ltr"></label>
+      <p id="cb-modal-info" class="quiet sm-text"></p>
+      <button type="button" id="cb-submit-btn" class="btn primary full" data-idle data-ar="إرسال دفعة سحابية الآن" data-en="Submit Cloud Batch"></button>
+    </div>
+    <div id="cb-modal-active" class="result-box" hidden></div>
+  </dialog>
+
+  <!-- New / Duplicate Dialect Modal -->
+  <dialog id="modal-dialect" class="modal-sm" aria-labelledby="md-title">
+    <form id="md-form" class="modal-form">
+      <div class="modal-head">
+        <h2 id="md-title"></h2>
+        <button type="button" class="btn ghost xs" data-close-modal="modal-dialect">×</button>
+      </div>
+      <label class="field"><span data-ar="المعرّف (إنجليزي صغير، مثل egyptian_nautical)" data-en="ID (lowercase ASCII, e.g. egyptian_nautical)"></span><input id="md-id" dir="ltr" required pattern="[a-z0-9_-]+"></label>
+      <label class="field"><span data-ar="اسم اللهجة" data-en="Dialect name"></span><input id="md-name" dir="auto" required></label>
+      <div class="modal-actions">
+        <button type="submit" id="md-submit" class="btn primary"></button>
+        <button type="button" class="btn" data-close-modal="modal-dialect" data-ar="إلغاء" data-en="Cancel"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add Provider Modal -->
+  <dialog id="modal-provider" class="modal-sm" aria-labelledby="mp-title">
+    <form id="mp-form" class="modal-form">
+      <div class="modal-head">
+        <h2 id="mp-title" data-ar="إضافة مزوّد جديد" data-en="Add New Provider"></h2>
+        <button type="button" class="btn ghost xs" data-close-modal="modal-provider">×</button>
+      </div>
+      <label class="field"><span data-ar="اسم المزوّد" data-en="Provider name"></span><input id="mp-name" dir="auto" required data-ar-hint="مثل DeepSeek أو Groq" data-en-hint="e.g. DeepSeek or Groq"></label>
+      <label class="field"><span data-ar="النوع" data-en="Provider kind"></span>
+        <select id="mp-kind" dir="ltr">
+          <option value="open_ai_compat">OpenAI-Compatible</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="nvidia">NVIDIA NIM</option>
+          <option value="anthropic">Anthropic</option>
+          <option value="lm_studio">LM Studio (Local)</option>
+          <option value="ollama">Ollama (Local)</option>
+        </select>
+      </label>
+      <label class="field"><span data-ar="عنوان الخادم (Base URL)" data-en="Base URL"></span><input id="mp-url" dir="ltr" spellcheck="false" required placeholder="https://api.example.com/v1"></label>
+      <div class="modal-actions">
+        <button type="submit" class="btn primary" data-ar="إضافة" data-en="Add"></button>
+        <button type="button" class="btn" data-close-modal="modal-provider" data-ar="إلغاء" data-en="Cancel"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Live Run Workers & Work Log Drawer Modal -->
+  <dialog id="modal-run-log" class="modal-lg" aria-labelledby="rl-title">
+    <div class="modal-head">
+      <h2 id="rl-title" data-ar="تفاصيل الوكلاء وسجل التشغيل" data-en="Workers &amp; Work Log"></h2>
+      <button type="button" class="btn ghost xs" data-close-modal="modal-run-log">×</button>
+    </div>
+    <ul id="drawer-workers" class="worker-cards"></ul>
+    <h3 data-ar="سجل العمل (آخر 200 سطر)" data-en="Work Log (last 200 lines)"></h3>
+    <pre id="drawer-log" dir="ltr" tabindex="0"></pre>
   </dialog>
 </body>
 </html>

@@ -85,6 +85,7 @@ export const ALLOWED_EXTENSIONS: ReadonlySet<string> = new Set([
 /** Trusted HTTPS hosts allowed for character portrait avatar URLs. */
 export const TRUSTED_WIKI_IMAGE_HOSTS: ReadonlySet<string> = new Set([
   "upload.wikimedia.org",
+  "thumb.wikimedia.org",
   "static.wikia.nocookie.net",
   "images.wikia.com",
   "vignette.wikia.nocookie.net",
@@ -193,6 +194,7 @@ export function sanitizeWikiAvatarUrl(raw: unknown): string | null {
   }
   if (parsed.protocol !== "https:") return null;
   if (parsed.username !== "" || parsed.password !== "") return null;
+  if (parsed.port !== "") return null;
   if (!TRUSTED_WIKI_IMAGE_HOSTS.has(parsed.hostname.toLowerCase())) return null;
   const normalized = parsed.toString();
   if (normalized.length > MAX_AVATAR_URL_LENGTH) return null;

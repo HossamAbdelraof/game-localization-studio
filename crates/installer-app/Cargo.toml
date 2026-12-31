@@ -12,5 +12,7 @@ game-translation-catalog-core = { path = "../catalog-core" }
 game-translation-installer-core = { path = "../installer-core" }
 game-translation-lab-core = { path = "../lab-core" }
 game-translation-pack = { path = "../pack-format" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 rfd = "0.15"
 serde_json.workspace = true
