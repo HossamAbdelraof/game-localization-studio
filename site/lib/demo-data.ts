@@ -132,24 +132,96 @@ const DEMO_SPECS: DemoPackSpec[] = [
         dialect: "direct_arabic",
         group: "Heroes",
         notes: "نبرة مباشرة وقوية ومختصرة.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "Bellhart Entrance",
+            source: "Stand aside. I did not climb through silk and ruin to turn back now.",
+            translated: "تنحَّ جانباً. لم أتسلّق كل هذا الحرير والخراب لأعود أدراجي الآن.",
+          },
+          {
+            scene: "Bonebottom",
+            source: "Keep your bells silent until the hunters pass.",
+            translated: "أبقوا أجراسكم صامتة حتى يمرّ الصيادون.",
+          },
+          {
+            scene: "Citadel Gate",
+            source: "If this kingdom demands a reckoning, I will give it one.",
+            translated: "إن كانت هذه المملكة تطالب بحساب، فسأمنحها إياه.",
+          },
+        ],
       },
       {
         name: "Shakra",
         dialect: "saidi",
         group: "Warriors",
         notes: "محاربة رحالة بنبرة حاسمة.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "Moss Grotto",
+            source: "Easy there, traveler. These hills don't forgive a careless blade.",
+            translated: "على مهلك يا مسافر، التلال دي مابتسامحش اللي سلاحه نايم.",
+          },
+          {
+            scene: "Hunter's March",
+            source: "My maps are honest, same as my word. Stay close and you'll live.",
+            translated: "خرايطي صادقة زي كلمتي، خليك قريب مني وهتعيش.",
+          },
+          {
+            scene: "Campfire",
+            source: "Rest while you can. Tomorrow the wind brings steel.",
+            translated: "ارتاح طول ما فيك نفس، بكرة الريح هتجيبلنا الحديد.",
+          },
+        ],
       },
       {
         name: "Forge Daughter",
         dialect: "egyptian_cairene",
         group: "Artisans",
         notes: "حدادة القرية بلغة دافئة وعملية.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "Village Forge",
+            source: "Hand me that needle before it snaps in half! I can fix it good as new.",
+            translated: "هاتي الإبرة دي قبل ما تتكسر نصين! هظبطهالك ترجع أحسن من الجديدة.",
+          },
+          {
+            scene: "Deep Docks",
+            source: "Need extra silk tools? Bring me fresh shell shards and we'll talk.",
+            translated: "محتاجة عدة حرير زيادة؟ هاتيلي شظايا صدف طازة ونتفق.",
+          },
+          {
+            scene: "Shop Greeting",
+            source: "Welcome back, hero. Fire's hot and my hammer's ready.",
+            translated: "أهلاً بيك تاني يا بطل، النار والعانة والمطرقة جاهزة.",
+          },
+        ],
       },
       {
         name: "Caretaker",
         dialect: "egyptian_warm",
         group: "Elders",
         notes: "راعي مسن بنبرة هادئة ودافئة.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "Bell Sanctuary",
+            source: "Sit by the lantern, child. The road grows unkind after dusk.",
+            translated: "اقعدي جنب الفانوس يا بنتي، الطريق بيبقى قاسي بعد المغرب.",
+          },
+          {
+            scene: "Old Archive",
+            source: "The stones remember every song these halls once heard.",
+            translated: "الحجارة دي فاكرة كل أغنية سمعتها القاعات زمان.",
+          },
+          {
+            scene: "Farewell",
+            source: "Go softly. A stubborn spirit is lighter than heavy armor.",
+            translated: "روحي بالسلامة، الروح العنيدة أخف من ألف درع تقيل.",
+          },
+        ],
       },
     ],
     versions: [
@@ -212,18 +284,72 @@ const DEMO_SPECS: DemoPackSpec[] = [
         dialect: "egyptian_cairene",
         group: "Protagonists",
         notes: "عفوي ومرح ويميل للدعابة.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "The Shed",
+            source: "Wait—did we just shrink to the size of a nail?",
+            translated: "استني ثانية… هو إحنا بجد صِغرنا بقينا قد المسمار؟",
+          },
+          {
+            scene: "Treehouse",
+            source: "Okay, I'll shoot the sap and you light it up. What could go wrong?",
+            translated: "طيب، أنا هضرب الصمغ وإنتِ ولّعي فيه. إيه اللي ممكن يحصل غلط يعني؟",
+          },
+          {
+            scene: "Vacuum Boss",
+            source: "I knew we should have fixed that vacuum months ago!",
+            translated: "كنت عارف إننا كان لازم نصلّح المكنسة دي من شهور!",
+          },
+        ],
       },
       {
         name: "May",
         dialect: "modern_standard",
         group: "Protagonists",
         notes: "عملية ومباشرة وحاسمة.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "The Shed",
+            source: "Stop panicking and look for a way back to the house.",
+            translated: "توقّف عن الذعر ولنبحث عن طريق يعيدنا إلى المنزل.",
+          },
+          {
+            scene: "Cuckoo Clock",
+            source: "Time your jump carefully. On three—one, two, three!",
+            translated: "اضبط توقيت قفزتك بدقة. عند الثلاثة: واحد، اثنان، ثلاثة!",
+          },
+          {
+            scene: "Rose's Room",
+            source: "If we want to reach Rose, we have to cooperate for once.",
+            translated: "إذا أردنا الوصول إلى روز، علينا أن نتعاون ولو لمرة واحدة.",
+          },
+        ],
       },
       {
         name: "Dr. Hakim",
         dialect: "levantine",
         group: "Guides",
         notes: "شخصية استعراضية مرحة ومبالغة.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "Book of Love Intro",
+            source: "Welcome, my friends! I am Dr. Hakim, master of cooperation!",
+            translated: "يا أهلاً وسهلاً فيكن! أنا الدكتور حكيم، أستاذ التعاون والحب!",
+          },
+          {
+            scene: "Therapy Lesson",
+            source: "Ooh, feel that tension? That means the lesson is working!",
+            translated: "يا عيني، حاسين بهالتوتر؟ هيدا معناه إن الدرس عم يشتغل صح!",
+          },
+          {
+            scene: "Bridge Trial",
+            source: "Love is not a solo dance—move together or fall together!",
+            translated: "الحب مو رقصة لحالك، تحركوا سوا أو بتوقعوا سوا!",
+          },
+        ],
       },
     ],
     versions: [
@@ -272,6 +398,24 @@ const DEMO_SPECS: DemoPackSpec[] = [
         dialect: "modern_standard",
         group: "UI",
         notes: "عربية واضحة وبسيطة للعناصر والأزرار.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "Main Menu",
+            source: "Play · Settings · Marketplace",
+            translated: "العب · الإعدادات · السوق",
+          },
+          {
+            scene: "Crafting Table",
+            source: "Craft a Diamond Pickaxe to mine Obsidian.",
+            translated: "اصنع فأس ألماس لتعدين حجر الأوبسيديان.",
+          },
+          {
+            scene: "Night Warning",
+            source: "You may not rest now; there are monsters nearby.",
+            translated: "لا يمكنك النوم الآن؛ هناك وحوش بالقرب منك.",
+          },
+        ],
       },
     ],
     versions: [
@@ -314,18 +458,72 @@ const DEMO_SPECS: DemoPackSpec[] = [
         dialect: "direct_arabic",
         group: "House of Hades",
         notes: "ساخر وواثق ومباشر.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "Courtyard",
+            source: "Right then. Another run to the surface—wish me luck, Skelly.",
+            translated: "حسناً إذاً. محاولة أخرى للوصول إلى السطح — تمنَّ لي الحظ يا سكيلي.",
+          },
+          {
+            scene: "Tartarus",
+            source: "My father insists I stay put. I've never been good at listening.",
+            translated: "والدي يصرّ على بقائي هنا، ولم أكن يوماً بارعاً في الطاعة.",
+          },
+          {
+            scene: "Boon Chamber",
+            source: "Olympus really knows how to make an entrance.",
+            translated: "أولمبوس يجيد لفت الأنظار حقاً.",
+          },
+        ],
       },
       {
         name: "Hades",
         dialect: "classical_dramatic",
         group: "Olympians & Underworld",
         notes: "فصحى درامية مهيبة.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "Great Hall",
+            source: "You are a fool to think the gates of my realm will yield to you.",
+            translated: "أحمقٌ أنت إن ظننتَ أن بوابات مملكتي ستخضع لعنادك.",
+          },
+          {
+            scene: "Snowy Threshold",
+            source: "There is no escape from this house, boy. Turn back at once.",
+            translated: "لا مفرّ لك من هذا القصر يا فتى. عُد أدراجك في الحال.",
+          },
+          {
+            scene: "Desk Ledger",
+            source: "These ledgers will not balance themselves while you play the rebel.",
+            translated: "لن تتوازن هذه السجلات من تلقاء نفسها بينما تمارس دور المتمرّد.",
+          },
+        ],
       },
       {
         name: "Nyx",
         dialect: "refined_arabic",
         group: "House of Hades",
         notes: "راقية وهادئة وعميقة.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "West Hall",
+            source: "The night welcomes your return, my child, quiet and unbroken.",
+            translated: "الليل يرحّب بعودتك يا بنيّ، هادئاً لا يتصدّع.",
+          },
+          {
+            scene: "Mirror of Night",
+            source: "Look within the darkness, and it shall lend you its strength.",
+            translated: "تأمّل في أعماق الظلام، وسيمنحك من قوته وسكينته.",
+          },
+          {
+            scene: "Quiet Counsel",
+            source: "Patience cuts deeper than anger ever could.",
+            translated: "الصبرُ أبلغ أثراً من غضبٍ عابر.",
+          },
+        ],
       },
     ],
     versions: [
@@ -370,12 +568,48 @@ const DEMO_SPECS: DemoPackSpec[] = [
         dialect: "levantine",
         group: "Pelican Town",
         notes: "ودودة وعملية ونشيطة.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "Farm Arrival",
+            source: "Welcome to Pelican Town! The cottage is cozy, just needs a little love.",
+            translated: "يا أهلاً وسهلاً ببليكان تاون! الكوخ دافي وحلو، بس بدو شوية عناية.",
+          },
+          {
+            scene: "Carpenter Shop",
+            source: "Bring me wood and stone and I'll build you a coop in three days flat.",
+            translated: "جيبلي خشب وحجر وبعملّك حظيرة خلال تلات أيام بس.",
+          },
+          {
+            scene: "Sunny Morning",
+            source: "I love the smell of fresh sawdust in the morning!",
+            translated: "قديش بحب ريحة نشارة الخشب الطازة الصبح!",
+          },
+        ],
       },
       {
         name: "Lewis",
         dialect: "refined_arabic",
         group: "Pelican Town",
         notes: "عمدة القرية بأسلوب مهذب ورسمي.",
+        avatar_url: null,
+        dialogue_samples: [
+          {
+            scene: "Farm Arrival",
+            source: "Good morning! It is an honor to welcome you to your grandfather's land.",
+            translated: "صباح الخير! يسرّني أن أرحّب بك في أرض جدّك بكل ود.",
+          },
+          {
+            scene: "Shipping Bin",
+            source: "Place anything you wish to sell in this box; I'll collect it overnight.",
+            translated: "ضع ما ترغب في بيعه داخل هذا الصندوق، وسأقوم بتحصيله ليلاً.",
+          },
+          {
+            scene: "Town Festival",
+            source: "Our annual harvest festival brings the entire valley together.",
+            translated: "يجمع مهرجان الحصاد السنوي جميع أهالي الوادي في بهجة واحدة.",
+          },
+        ],
       },
     ],
     versions: [

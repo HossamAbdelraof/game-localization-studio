@@ -7,10 +7,11 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Download,
   Loader2,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
-  Upload,
   X,
 } from "lucide-react";
 import type { LibraryListResponse } from "@/lib/types";
@@ -137,10 +138,15 @@ export function LibraryExplorer({
           </p>
         </div>
 
-        <Link href="/publish" className="btn-secondary shrink-0 px-4 py-2.5 text-sm">
-          <Upload className="h-4 w-4" />
-          <span>{t.library.publishCta}</span>
+        <Link href="/#downloads" className="btn-secondary shrink-0 px-4 py-2.5 text-sm">
+          <Download className="h-4 w-4" />
+          <span>{t.library.studioOnlyCta}</span>
         </Link>
+      </div>
+
+      <div className="mt-5 flex items-start gap-3 rounded-2xl border border-ok/30 bg-ok/5 px-4 py-3 text-xs text-ink-soft sm:text-sm">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" />
+        <span>{t.library.studioOnlyNote}</span>
       </div>
 
       {data.mode === "demo" ? (

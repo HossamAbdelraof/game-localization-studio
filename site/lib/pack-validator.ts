@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
 import zlib from "node:zlib";
-import type { PackCharacterEntry, PackFileEntry, PackFilePatch, PackManifest } from "./types";
+import type {
+  DialogueSample,
+  PackCharacterEntry,
+  PackFileEntry,
+  PackFilePatch,
+  PackManifest,
+} from "./types";
 
 /** Mirrors crates/catalog-core MAX_ARCHIVE_BYTES (under Vercel's 4.5 MB limit). */
 export const MAX_ARCHIVE_BYTES = 4_400_000;
@@ -46,6 +52,152 @@ export const BLOCKED_EXTENSIONS: ReadonlySet<string> = new Set([
 ]);
 
 const ALLOWED_LAB_RPY_FILES: ReadonlySet<string> = new Set(["lab_strings.rpy", "lab_setup.rpy"]);
+
+/** Strict allowlist of safe localization, font, patch, and data extensions. */
+export const ALLOWED_EXTENSIONS: ReadonlySet<string> = new Set([
+  "json",
+  "csv",
+  "po",
+  "pot",
+  "xml",
+  "ini",
+  "lang",
+  "txt",
+  "tsv",
+  "locres",
+  "pak",
+  "assets",
+  "bundle",
+  "ress",
+  "resource",
+  "pck",
+  "ttf",
+  "otf",
+  "woff",
+  "woff2",
+  "fnt",
+  "png",
+  "patch",
+  "diff",
+  "dat",
+]);
+
+/** Trusted HTTPS hosts allowed for character portrait avatar URLs. */
+export const TRUSTED_WIKI_IMAGE_HOSTS: ReadonlySet<string> = new Set([
+  "upload.wikimedia.org",
+  "static.wikia.nocookie.net",
+  "images.wikia.com",
+  "vignette.wikia.nocookie.net",
+]);
+
+const MAX_AVATAR_URL_LENGTH = 512;
+const MAX_DIALOGUE_SAMPLES_PER_CHARACTER = 10;
+const MAX_DIALOGUE_SAMPLE_CHARS = 600;
+const MAX_ZIP_BOMB_UNCOMPRESSED = 1_000_000;
+const MAX_ZIP_BOMB_RATIO = 100;
+
+const FORBIDDEN_RENPY_PATTERNS: readonly { name: string; regex: RegExp }[] = [
+  { name: "init python block", regex: /\binit\s+python\b/i },
+  { name: "python block", regex: /^\s*python\b/im },
+  { name: "python early/hide block", regex: /\bpython\s+(early|hide)\b/i },
+  {
+    name: "restricted Python dunder",
+    regex: /\b(__import__|__builtins__|__subclasses__|__globals__)\b/,
+  },
+  { name: "import statement", regex: /\bimport\s+[a-zA-Z_]/ },
+  { name: "from-import statement", regex: /\bfrom\s+[a-zA-Z_][a-zA-Z0-9_.]*\s+import\b/ },
+  { name: "subprocess reference", regex: /\bsubprocess\b/ },
+  {
+    name: "unsafe stdlib module access",
+    regex: /\b(os|sys|shutil|ctypes|socket|urllib)\s*\./,
+  },
+  {
+    name: "dynamic code/file/reflection call",
+    regex: /\b(eval|exec|compile|open|getattr|setattr|delattr|globals|locals)\s*\(/,
+  },
+  { name: "unsafe renpy call", regex: /\brenpy\.(run|open_url|call_in_new_context)\b/ },
+];
+
+const FORBIDDEN_LAB_STRINGS_RPY_PATTERNS: readonly { name: string; regex: RegExp }[] = [
+  { name: "numbered init python block", regex: /\binit\s+-?\d+\s+python\b/i },
+  { name: "translate python block", regex: /\btranslate\s+\S+\s+python\b/i },
+  { name: "inline python statement", regex: /^\s*\$\s*/m },
+];
+
+function startsWithBytes(data: Buffer, sig: readonly number[]): boolean {
+  if (data.length < sig.length) return false;
+  for (let i = 0; i < sig.length; i++) {
+    if (data[i] !== sig[i]) return false;
+  }
+  return true;
+}
+
+/** Returns a label if leading bytes match an executable, installer, shortcut, shebang, or nested ZIP. */
+export function detectForbiddenMagic(data: Buffer): string | null {
+  if (startsWithBytes(data, [0x4d, 0x5a])) return "Windows PE/MZ";
+  if (startsWithBytes(data, [0x7f, 0x45, 0x4c, 0x46])) return "ELF executable";
+  if (
+    startsWithBytes(data, [0xfe, 0xed, 0xfa, 0xce]) ||
+    startsWithBytes(data, [0xfe, 0xed, 0xfa, 0xcf]) ||
+    startsWithBytes(data, [0xce, 0xfa, 0xed, 0xfe]) ||
+    startsWithBytes(data, [0xcf, 0xfa, 0xed, 0xfe]) ||
+    startsWithBytes(data, [0xca, 0xfe, 0xba, 0xbe])
+  ) {
+    return "Mach-O executable";
+  }
+  if (startsWithBytes(data, [0x4c, 0x00, 0x00, 0x00, 0x01, 0x14, 0x02, 0x00])) {
+    return "Windows shortcut (.lnk)";
+  }
+  if (startsWithBytes(data, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) {
+    return "MSI/OLE compound binary";
+  }
+  if (startsWithBytes(data, [0x23, 0x21])) return "script shebang (#!)";
+  if (startsWithBytes(data, [0x50, 0x4b, 0x03, 0x04])) return "nested ZIP/JAR/APK archive";
+  return null;
+}
+
+/** Rejects Python code-execution constructs inside allowed Ren'Py translation files. */
+export function scanRenpyScriptSafety(content: string, filePath: string): void {
+  const normalizedLower = filePath.replaceAll("\\", "/").toLowerCase();
+  const isLabStrings = normalizedLower.endsWith("/lab_strings.rpy");
+  for (const rule of FORBIDDEN_RENPY_PATTERNS) {
+    if (rule.regex.test(content)) {
+      throw new PackValidationError(
+        `unsafe Python/Ren'Py construct (${rule.name}) detected in: ${filePath}`,
+        400,
+      );
+    }
+  }
+  if (isLabStrings) {
+    for (const rule of FORBIDDEN_LAB_STRINGS_RPY_PATTERNS) {
+      if (rule.regex.test(content)) {
+        throw new PackValidationError(
+          `unsafe Python/Ren'Py construct (${rule.name}) detected in: ${filePath}`,
+          400,
+        );
+      }
+    }
+  }
+}
+
+/** Allows only HTTPS portrait URLs on trusted wiki image hosts (max 512 chars). */
+export function sanitizeWikiAvatarUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_AVATAR_URL_LENGTH) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+  if (parsed.username !== "" || parsed.password !== "") return null;
+  if (!TRUSTED_WIKI_IMAGE_HOSTS.has(parsed.hostname.toLowerCase())) return null;
+  const normalized = parsed.toString();
+  if (normalized.length > MAX_AVATAR_URL_LENGTH) return null;
+  return normalized;
+}
 
 const CRC32_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -155,6 +307,7 @@ function parseZipDirectory(zip: Buffer): Map<string, ZipEntry> {
     const nameLen = zip.readUInt16LE(pos + 28);
     const extraLen = zip.readUInt16LE(pos + 30);
     const commentLen = zip.readUInt16LE(pos + 32);
+    const externalAttr = zip.readUInt32LE(pos + 38);
     const localHeaderOffset = zip.readUInt32LE(pos + 42);
 
     const recordEnd = pos + 46 + nameLen + extraLen + commentLen;
@@ -173,6 +326,17 @@ function parseZipDirectory(zip: Buffer): Map<string, ZipEntry> {
     }
 
     const name = zip.subarray(pos + 46, pos + 46 + nameLen).toString("utf8");
+    if (((externalAttr >>> 16) & 0o170000) === 0o120000) {
+      throw new PackValidationError(`symlink entry is not allowed in pack archive: ${name}`);
+    }
+    if (
+      uncompressedSize > MAX_ZIP_BOMB_UNCOMPRESSED &&
+      (compressedSize === 0 || uncompressedSize / compressedSize > MAX_ZIP_BOMB_RATIO)
+    ) {
+      throw new PackValidationError(
+        `suspicious compression ratio (possible zip bomb): ${name}`,
+      );
+    }
     if (entries.has(name)) {
       throw new PackValidationError(`duplicate ZIP entry: ${name}`);
     }
@@ -195,6 +359,10 @@ function readZipEntry(zip: Buffer, entry: ZipEntry, maxOutputLength: number): Bu
   const offset = entry.localHeaderOffset;
   if (offset + 30 > zip.length || zip.readUInt32LE(offset) !== 0x04034b50) {
     throw new PackValidationError(`corrupt ZIP archive: invalid local header for ${entry.name}`);
+  }
+  const localFlags = zip.readUInt16LE(offset + 6);
+  if ((localFlags & 0x1) !== 0) {
+    throw new PackValidationError("encrypted ZIP entries are not supported");
   }
   const nameLen = zip.readUInt16LE(offset + 26);
   const extraLen = zip.readUInt16LE(offset + 28);
@@ -227,6 +395,15 @@ function readZipEntry(zip: Buffer, entry: ZipEntry, maxOutputLength: number): Bu
     );
   }
 
+  if (
+    data.length > MAX_ZIP_BOMB_UNCOMPRESSED &&
+    (entry.compressedSize === 0 || data.length / entry.compressedSize > MAX_ZIP_BOMB_RATIO)
+  ) {
+    throw new PackValidationError(
+      `suspicious compression ratio (possible zip bomb): ${entry.name}`,
+    );
+  }
+
   if (crc32(data) !== entry.crc32) {
     throw new PackValidationError(`CRC mismatch in ZIP entry: ${entry.name}`);
   }
@@ -234,7 +411,7 @@ function readZipEntry(zip: Buffer, entry: ZipEntry, maxOutputLength: number): Bu
   return data;
 }
 
-export function validatePaths(files: Pick<PackFileEntry, "path">[]): void {
+export function validatePaths(files: Pick<PackFileEntry, "path" | "patch">[]): void {
   const seen = new Set<string>();
   for (const file of files) {
     if (typeof file.path !== "string") {
@@ -246,6 +423,7 @@ export function validatePaths(files: Pick<PackFileEntry, "path">[]): void {
       part.endsWith(".") ||
       part.endsWith(" ") ||
       part.includes(":") ||
+      /[\x00-\x1f\x7f]/.test(part) ||
       part.toLowerCase().startsWith(BACKUP_FOLDER);
 
     if (normalized.toLowerCase() === "manifest.json" || normalized.split("/").some(isUnsafePart)) {
@@ -253,17 +431,28 @@ export function validatePaths(files: Pick<PackFileEntry, "path">[]): void {
     }
 
     const lower = normalized.toLowerCase();
-    const parts = lower.split(/[./]/);
-    const extension = parts[parts.length - 1] ?? "";
     const segments = lower.split("/");
+    const basename = segments[segments.length - 1] ?? "";
+    const dotIdx = basename.lastIndexOf(".");
+    const extension = dotIdx >= 0 ? basename.slice(dotIdx + 1) : "";
     const isAllowedLabRpy =
       segments.length === 4 &&
       segments[0] === "game" &&
       segments[1] === "tl" &&
+      segments[2].length > 0 &&
       ALLOWED_LAB_RPY_FILES.has(segments[3]);
 
     if (BLOCKED_EXTENSIONS.has(extension) || (extension === "rpy" && !isAllowedLabRpy)) {
       throw new PackValidationError(`packs may not contain executables: ${file.path}`);
+    }
+    if (extension === "bin") {
+      if (!file.patch) {
+        throw new PackValidationError(
+          `disallowed pack file extension (.bin requires patch metadata): ${file.path}`,
+        );
+      }
+    } else if (extension !== "rpy" && !ALLOWED_EXTENSIONS.has(extension)) {
+      throw new PackValidationError(`disallowed pack file extension: ${file.path}`);
     }
     if (seen.has(lower)) {
       throw new PackValidationError(`duplicate pack path: ${file.path}`);
@@ -331,6 +520,29 @@ function firstNonEmptyString(...values: unknown[]): string | null {
   return null;
 }
 
+function capTrimmedString(value: unknown, maxLen: number): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.length > maxLen ? trimmed.slice(0, maxLen) : trimmed;
+}
+
+function parseDialogueSamples(raw: unknown): DialogueSample[] {
+  if (!Array.isArray(raw)) return [];
+  const samples: DialogueSample[] = [];
+  for (const item of raw) {
+    if (samples.length >= MAX_DIALOGUE_SAMPLES_PER_CHARACTER) break;
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const obj = item as Record<string, unknown>;
+    const translated = capTrimmedString(obj.translated, MAX_DIALOGUE_SAMPLE_CHARS);
+    if (!translated) continue;
+    const source = capTrimmedString(obj.source, MAX_DIALOGUE_SAMPLE_CHARS);
+    const scene = capTrimmedString(obj.scene, MAX_DIALOGUE_SAMPLE_CHARS);
+    samples.push({ source, translated, scene });
+  }
+  return samples;
+}
+
 function parseCharacters(raw: unknown): PackCharacterEntry[] {
   if (raw === undefined || raw === null) return [];
   if (!Array.isArray(raw)) {
@@ -359,12 +571,16 @@ function parseCharacters(raw: unknown): PackCharacterEntry[] {
     const dialect = firstNonEmptyString(obj.dialect, obj.accent_id);
     const group = firstNonEmptyString(obj.group, ...groups);
     const notes = firstNonEmptyString(obj.notes, obj.personality, obj.register);
+    const avatar_url = sanitizeWikiAvatarUrl(obj.avatar_url);
+    const dialogue_samples = parseDialogueSamples(obj.dialogue_samples);
 
     return {
       name,
       dialect,
       group,
       notes,
+      avatar_url,
+      dialogue_samples,
     };
   });
 }
@@ -511,7 +727,36 @@ export function validatePackZip(zipBytes: Buffer): ValidatedPack {
     throw new PackValidationError("not a translation pack: manifest.json is missing");
   }
   const manifestRaw = readZipEntry(zipBytes, manifestEntry, MAX_MANIFEST_BYTES);
+  const manifestMagic = detectForbiddenMagic(manifestRaw);
+  if (manifestMagic) {
+    throw new PackValidationError(
+      `forbidden executable or archive signature (${manifestMagic}) in: manifest.json`,
+      400,
+    );
+  }
   const manifest = parseManifest(manifestRaw);
+
+  // Enforce zero unmanifested files: every non-directory entry MUST be manifest.json or listed in manifest.files.
+  const declaredPaths = new Set<string>(["manifest.json", ...manifest.files.map((f) => f.path)]);
+  for (const [entryName, entry] of directory.entries()) {
+    if (entryName.endsWith("/")) {
+      const dirParts = entryName.replaceAll("\\", "/").split("/");
+      if (
+        entry.uncompressedSize !== 0 ||
+        entry.compressedSize !== 0 ||
+        dirParts.some((p) => p === ".." || p.includes(":") || /[\x00-\x1f\x7f]/.test(p))
+      ) {
+        throw new PackValidationError(
+          `unsafe or unmanifested directory entry in pack archive: ${entryName}`,
+          400,
+        );
+      }
+      continue;
+    }
+    if (!declaredPaths.has(entryName)) {
+      throw new PackValidationError(`unmanifested file in pack archive: ${entryName}`, 400);
+    }
+  }
 
   checkTotalSize(manifest.files.map((f) => f.size));
   checkTotalSize(manifest.files.map((f) => (f.patch ? f.patch.result_size : f.size)));
@@ -525,6 +770,25 @@ export function validatePackZip(zipBytes: Buffer): ValidatedPack {
     const data = readZipEntry(zipBytes, entry, maxLen);
     if (data.length !== item.size || sha256Hex(data) !== item.sha256) {
       throw new PackValidationError(`checksum mismatch: ${item.path}`);
+    }
+
+    const forbiddenMagic = detectForbiddenMagic(data);
+    if (forbiddenMagic) {
+      throw new PackValidationError(
+        `forbidden executable or archive signature (${forbiddenMagic}) in: ${item.path}`,
+        400,
+      );
+    }
+
+    const normalizedLower = item.path.replaceAll("\\", "/").toLowerCase();
+    if (normalizedLower.endsWith(".rpy")) {
+      let scriptText: string;
+      try {
+        scriptText = new TextDecoder("utf-8", { fatal: true }).decode(data);
+      } catch {
+        throw new PackValidationError(`Ren'Py translation file must be valid UTF-8: ${item.path}`, 400);
+      }
+      scanRenpyScriptSafety(scriptText, item.path);
     }
   }
 

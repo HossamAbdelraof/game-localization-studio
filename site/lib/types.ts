@@ -22,11 +22,19 @@ export interface PackFileEntry {
   patch?: PackFilePatch | null;
 }
 
+export interface DialogueSample {
+  source?: string | null;
+  translated: string;
+  scene?: string | null;
+}
+
 export interface PackCharacterEntry {
   name: string;
   dialect?: string | null;
   group?: string | null;
   notes?: string | null;
+  avatar_url?: string | null;
+  dialogue_samples?: DialogueSample[];
 }
 
 export interface PackManifest {

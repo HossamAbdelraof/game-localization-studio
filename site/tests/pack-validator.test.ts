@@ -3,12 +3,15 @@ import test from "node:test";
 import zlib from "node:zlib";
 import { buildZipArchive } from "../lib/demo-data";
 import {
+  ALLOWED_EXTENSIONS,
   BLOCKED_EXTENSIONS,
   MAX_ARCHIVE_BYTES,
   MAX_UNPACKED_BYTES,
   PackValidationError,
+  detectForbiddenMagic,
   gameIdFromTitle,
   inferEngine,
+  sanitizeWikiAvatarUrl,
   sha256Hex,
   validatePackZip,
   validatePaths,
@@ -119,6 +122,8 @@ test("rejects path traversal, reserved segments, and case-insensitive duplicates
     "file.txt.",
     "file.txt ",
     "a//b.json",
+    "loc/ar\x00.json",
+    "loc/ar\n.json",
     ".game-translation-lab-backup/original.txt",
     "sub/.game-translation-lab-backup-2/a.txt",
   ]) {
@@ -311,11 +316,340 @@ test("accepts Rust CharacterProfile manifests without a name field", () => {
     dialect: "direct_arabic",
     group: "Heroes",
     notes: "نبرة مباشرة وقوية",
+    avatar_url: null,
+    dialogue_samples: [],
   });
   assert.deepEqual(result.manifest.characters?.[1], {
     name: "Shakra",
     dialect: "saidi",
     group: null,
     notes: "formal-warrior",
+    avatar_url: null,
+    dialogue_samples: [],
   });
+});
+
+test("rejects unmanifested extra files in pack ZIP", () => {
+  const manifestData = {
+    schema_version: 1,
+    game_id: "extrafile",
+    game_title: "Extra File Test",
+    locale: "ar",
+    release: "1.0.0",
+    files: [
+      {
+        path: "loc/ar.json",
+        sha256: sha256Hex('{"ok":true}'),
+        size: 11,
+      },
+    ],
+  };
+
+  const zip = buildZipArchive([
+    { name: "manifest.json", data: Buffer.from(JSON.stringify(manifestData), "utf8") },
+    { name: "loc/ar.json", data: Buffer.from('{"ok":true}', "utf8") },
+    { name: "hidden/extra.txt", data: Buffer.from("sneaky", "utf8") },
+  ]);
+
+  assert.throws(
+    () => validatePackZip(zip),
+    (err: unknown) =>
+      err instanceof PackValidationError &&
+      err.status === 400 &&
+      /unmanifested file/i.test(err.message),
+  );
+});
+
+test("enforces strict extension allowlist including .bin patch rule", () => {
+  assert.ok(ALLOWED_EXTENSIONS.has("json"));
+  assert.ok(ALLOWED_EXTENSIONS.has("ttf"));
+  assert.ok(ALLOWED_EXTENSIONS.has("locres"));
+  assert.ok(!ALLOWED_EXTENSIONS.has("bin"));
+
+  assert.throws(() => validatePaths([{ path: "data/unknown.xyz" }]), /disallowed pack file extension/);
+  assert.throws(() => validatePaths([{ path: "data/README" }]), /disallowed pack file extension/);
+  assert.throws(() => validatePaths([{ path: "data/payload.bin" }]), /\.bin requires patch metadata/);
+
+  assert.doesNotThrow(() =>
+    validatePaths([
+      {
+        path: "data/patch.bin",
+        patch: {
+          original_sha256: "a".repeat(64),
+          result_sha256: "b".repeat(64),
+          result_size: 128,
+        },
+      },
+    ]),
+  );
+});
+
+test("magic-byte scanner blocks disguised executables, shortcuts, shebangs, and nested ZIPs", () => {
+  const cases: { label: string; path: string; bytes: Buffer }[] = [
+    {
+      label: "PE/MZ disguised as .json",
+      path: "loc/fake.json",
+      bytes: Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00]),
+    },
+    {
+      label: "ELF disguised as .txt",
+      path: "loc/fake.txt",
+      bytes: Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x02, 0x01]),
+    },
+    {
+      label: "Mach-O disguised as .txt",
+      path: "loc/macho.txt",
+      bytes: Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 0x07, 0x00]),
+    },
+    {
+      label: "Mach-O universal disguised as .dat",
+      path: "loc/fat.dat",
+      bytes: Buffer.from([0xca, 0xfe, 0xba, 0xbe, 0x00, 0x00]),
+    },
+    {
+      label: "Windows .lnk disguised as .txt",
+      path: "loc/link.txt",
+      bytes: Buffer.from([0x4c, 0x00, 0x00, 0x00, 0x01, 0x14, 0x02, 0x00]),
+    },
+    {
+      label: "MSI/OLE compound binary disguised as .dat",
+      path: "loc/msi.dat",
+      bytes: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+    },
+    {
+      label: "script shebang disguised as .txt",
+      path: "loc/sh.txt",
+      bytes: Buffer.from("#!/bin/sh\necho pwned\n", "utf8"),
+    },
+    {
+      label: "nested ZIP disguised as .txt",
+      path: "loc/nested.txt",
+      bytes: Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]),
+    },
+  ];
+
+  for (const tc of cases) {
+    assert.ok(detectForbiddenMagic(tc.bytes), `expected magic detection for ${tc.label}`);
+    const zip = makePack([{ path: tc.path, content: tc.bytes }]);
+    assert.throws(
+      () => validatePackZip(zip),
+      (err: unknown) =>
+        err instanceof PackValidationError &&
+        err.status === 400 &&
+        /forbidden executable or archive signature/i.test(err.message),
+      `expected rejection for ${tc.label}`,
+    );
+  }
+});
+
+test("Ren'Py static scanner blocks Python injection and allows clean dialogue", () => {
+  const cleanRpy = [
+    "translate arabic start_abc123:",
+    '    old "I came from the village."',
+    '    new "جئت من القرية."',
+  ].join("\n");
+  assert.doesNotThrow(() =>
+    validatePackZip(makePack([{ path: "game/tl/ar/lab_strings.rpy", content: cleanRpy }])),
+  );
+
+  // Clean Studio-generated lab_setup.rpy uses `init 999 python:` / `translate <lang> python:`
+  const cleanSetupRpy = [
+    "init 999 python:",
+    '    style.default.font = "gui/Amiri-Regular.ttf"',
+    "translate ar python:",
+    '    config.language = "ar"',
+  ].join("\n");
+  assert.doesNotThrow(() =>
+    validatePackZip(makePack([{ path: "game/tl/ar/lab_setup.rpy", content: cleanSetupRpy }])),
+  );
+
+  const badStringsSnippets = [
+    "init python:\n    x = 1",
+    "init -1 python:\n    x = 1",
+    "init 999 python:\n    x = 1",
+    "translate ar python:\n    x = 1",
+    'translate ar x:\n    $ x = "pwned"',
+    "python:\n    pass",
+    "python early:\n    pass",
+    "python hide:\n    pass",
+    'translate arabic x:\n    $ __import__("os")',
+    "translate arabic x:\n    import os",
+    "translate arabic x:\n    from subprocess import Popen",
+    'translate arabic x:\n    $ os.system("whoami")',
+    'translate arabic x:\n    $ eval("1+1")',
+    'translate arabic x:\n    $ open("secret.txt")',
+    'translate arabic x:\n    $ renpy.open_url("https://evil.example")',
+    "translate arabic x:\n    $ renpy.run(None)",
+  ];
+
+  for (const bad of badStringsSnippets) {
+    const zip = makePack([{ path: "game/tl/ar/lab_strings.rpy", content: bad }]);
+    assert.throws(
+      () => validatePackZip(zip),
+      (err: unknown) =>
+        err instanceof PackValidationError &&
+        err.status === 400 &&
+        /unsafe Python\/Ren'Py construct/i.test(err.message),
+      `expected malicious lab_strings.rpy to be rejected: ${bad}`,
+    );
+  }
+
+  const badSetupSnippets = [
+    'init 999 python:\n    getattr(__builtins__, "eval")("1+1")',
+    "init 999 python:\n    x = ().__class__.__base__.__subclasses__()",
+    "translate ar python:\n    x = fn.__globals__",
+    "translate ar python:\n    x = subprocess",
+    "translate ar python:\n    x = globals()",
+  ];
+
+  for (const bad of badSetupSnippets) {
+    const zip = makePack([{ path: "game/tl/ar/lab_setup.rpy", content: bad }]);
+    assert.throws(
+      () => validatePackZip(zip),
+      (err: unknown) =>
+        err instanceof PackValidationError &&
+        err.status === 400 &&
+        /unsafe Python\/Ren'Py construct/i.test(err.message),
+      `expected malicious lab_setup.rpy to be rejected: ${bad}`,
+    );
+  }
+});
+
+function findCentralEntryOffset(zip: Buffer, targetName: string): number {
+  const eocdOffset = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const cdOffset = zip.readUInt32LE(eocdOffset + 16);
+  const total = zip.readUInt16LE(eocdOffset + 10);
+  let pos = cdOffset;
+  for (let i = 0; i < total; i++) {
+    const nameLen = zip.readUInt16LE(pos + 28);
+    const extraLen = zip.readUInt16LE(pos + 30);
+    const commentLen = zip.readUInt16LE(pos + 32);
+    const name = zip.subarray(pos + 46, pos + 46 + nameLen).toString("utf8");
+    if (name === targetName) return pos;
+    pos += 46 + nameLen + extraLen + commentLen;
+  }
+  throw new Error(`entry ${targetName} not found`);
+}
+
+test("rejects encrypted entries, UNIX symlinks, and high-ratio zip bombs", () => {
+  const baseZip = makePack([{ path: "loc/ar.txt", content: "hello" }]);
+
+  // Encrypted flag (bit 0) in central directory
+  const encrypted = Buffer.from(baseZip);
+  const encPos = findCentralEntryOffset(encrypted, "loc/ar.txt");
+  encrypted.writeUInt16LE(encrypted.readUInt16LE(encPos + 8) | 0x1, encPos + 8);
+  assert.throws(() => validatePackZip(encrypted), /encrypted/i);
+
+  // Encrypted flag (bit 0) in local file header only
+  const localEncrypted = Buffer.from(baseZip);
+  const localEncCdPos = findCentralEntryOffset(localEncrypted, "loc/ar.txt");
+  const localOffset = localEncrypted.readUInt32LE(localEncCdPos + 42);
+  localEncrypted.writeUInt16LE(localEncrypted.readUInt16LE(localOffset + 6) | 0x1, localOffset + 6);
+  assert.throws(() => validatePackZip(localEncrypted), /encrypted/i);
+
+  // UNIX symlink (S_IFLNK = 0o120000 in upper 16 bits of external attributes)
+  const symlinked = Buffer.from(baseZip);
+  const symPos = findCentralEntryOffset(symlinked, "loc/ar.txt");
+  symlinked.writeUInt32LE((0o120777 << 16) >>> 0, symPos + 38);
+  assert.throws(() => validatePackZip(symlinked), /symlink/i);
+
+  // High compression ratio zip bomb (>1 MB uncompressed, >100x ratio)
+  const hugeZeros = Buffer.alloc(1_200_000, 0x41);
+  const bombZip = makePack([{ path: "loc/bomb.txt", content: hugeZeros, compress: true }]);
+  assert.ok(bombZip.length < 10_000);
+  assert.throws(() => validatePackZip(bombZip), /zip bomb|compression ratio/i);
+
+  // Zero compressed size with huge uncompressed size header
+  const zeroCompBomb = Buffer.from(baseZip);
+  const zcPos = findCentralEntryOffset(zeroCompBomb, "loc/ar.txt");
+  zeroCompBomb.writeUInt32LE(0, zcPos + 20);
+  zeroCompBomb.writeUInt32LE(2_000_000, zcPos + 24);
+  assert.throws(() => validatePackZip(zeroCompBomb), /zip bomb|compression ratio/i);
+
+  // Unmanifested directory entry carrying payload bytes
+  const okManifest = {
+    schema_version: 1,
+    game_id: "dirtest",
+    game_title: "Dir Test",
+    locale: "ar",
+    release: "1.0.0",
+    files: [{ path: "loc/ar.txt", sha256: sha256Hex("ok"), size: 2 }],
+  };
+  const dirWithPayload = buildZipArchive([
+    { name: "manifest.json", data: Buffer.from(JSON.stringify(okManifest), "utf8") },
+    { name: "loc/ar.txt", data: Buffer.from("ok", "utf8") },
+    { name: "sneaky/", data: Buffer.from("payload", "utf8") },
+  ]);
+  assert.throws(() => validatePackZip(dirWithPayload), /unmanifested directory|unsafe/i);
+
+  // Directory entry with traversal
+  const dirTraversal = buildZipArchive([
+    { name: "manifest.json", data: Buffer.from(JSON.stringify(okManifest), "utf8") },
+    { name: "loc/ar.txt", data: Buffer.from("ok", "utf8") },
+    { name: "../escape/", data: Buffer.alloc(0) },
+  ]);
+  assert.throws(() => validatePackZip(dirTraversal), /unmanifested directory|unsafe/i);
+});
+
+test("sanitizes wiki avatar_url and caps dialogue_samples", () => {
+  const trusted =
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Example.jpg/320px-Example.jpg";
+  const fandom =
+    "https://static.wikia.nocookie.net/hollowknight/images/a/a1/Hornet.png/revision/latest";
+
+  assert.equal(sanitizeWikiAvatarUrl(trusted), trusted);
+  assert.equal(sanitizeWikiAvatarUrl(fandom), fandom);
+  assert.equal(sanitizeWikiAvatarUrl("https://images.wikia.com/a/b.png"), "https://images.wikia.com/a/b.png");
+  assert.equal(
+    sanitizeWikiAvatarUrl("https://vignette.wikia.nocookie.net/a/b.png"),
+    "https://vignette.wikia.nocookie.net/a/b.png",
+  );
+
+  // Untrusted / dangerous URLs are silently stripped to null
+  assert.equal(sanitizeWikiAvatarUrl("javascript:alert(1)"), null);
+  assert.equal(sanitizeWikiAvatarUrl("data:image/png;base64,AAAA"), null);
+  assert.equal(sanitizeWikiAvatarUrl("http://upload.wikimedia.org/a.png"), null);
+  assert.equal(sanitizeWikiAvatarUrl("https://evil-tracker.example/pixel.png"), null);
+  assert.equal(sanitizeWikiAvatarUrl("https://upload.wikimedia.org/" + "a".repeat(520)), null);
+  assert.equal(sanitizeWikiAvatarUrl("https://user:pass@upload.wikimedia.org/a.png"), null);
+
+  const manySamples = Array.from({ length: 14 }, (_, i) => ({
+    scene: `  Scene ${i}  `,
+    source: `  ${"S".repeat(650)}  `,
+    translated: `  ${"م".repeat(650)}  `,
+  }));
+
+  const zip = makePack([{ path: "loc/ar.txt", content: "مرحبا" }], {
+    characters: [
+      {
+        name: "Hornet",
+        dialect: "direct_arabic",
+        avatar_url: trusted,
+        dialogue_samples: manySamples,
+      },
+      {
+        name: "TrackerTest",
+        dialect: "modern_standard",
+        avatar_url: "https://tracker.invalid/x.png",
+        dialogue_samples: [
+          { source: "hi", translated: "   " },
+          { source: "   ", translated: "  أهلاً  ", scene: "Intro" },
+        ],
+      },
+    ],
+  });
+
+  const validated = validatePackZip(zip);
+  const first = validated.manifest.characters?.[0];
+  assert.equal(first?.avatar_url, trusted);
+  assert.equal(first?.dialogue_samples?.length, 10);
+  assert.equal(first?.dialogue_samples?.[0].scene, "Scene 0");
+  assert.equal(first?.dialogue_samples?.[0].source?.length, 600);
+  assert.equal(first?.dialogue_samples?.[0].translated.length, 600);
+
+  const second = validated.manifest.characters?.[1];
+  assert.equal(second?.avatar_url, null);
+  assert.deepEqual(second?.dialogue_samples, [
+    { source: null, translated: "أهلاً", scene: "Intro" },
+  ]);
 });

@@ -2,14 +2,14 @@
 
 تطبيق Next.js موحّد يجمع في نشر واحد على Vercel:
 - الصفحة الرئيسية الثنائية اللغة (العربية RTL افتراضياً + الإنجليزية LTR) وروابط تنزيل آخر إصدار من GitHub Releases.
-- مكتبة الترجمات القابلة للبحث والتصفية (`/library`) وصفحة تفاصيل كل حزمة (`/library/[pack_id]`).
-- واجهة رفع ونشر الحزم عبر الويب (`/publish`).
+- مكتبة الترجمات القابلة للبحث والتصفية (`/library`) وصفحة تفاصيل كل حزمة (`/library/[pack_id]`) مع مراجعة تفاعلية لحوارات الشخصيات وشارة الفحص الأمني.
+- **رفع ونشر الترجمات يتم حصرياً من خلال برنامج الاستديو (`Game Translation Lab`) بعد الفحص الأمني التلقائي** — لا توجد واجهة رفع عبر الويب.
 - نفس واجهة الكتالوج المتوافقة مع برنامجي سطح المكتب:
   - `GET /v1/packs`
-  - `POST /v1/packs`
+  - `POST /v1/packs` (مخصص لبرنامج الاستديو مع مصادقة Bearer Token وفحص أمني شامل ضد البرمجيات الخبيثة والحقن)
   - `GET /v1/packs/[pack_id]/versions/[version]/archive`
 
-> إذا لم يُضبط `DATABASE_URL` يعمل الموقع تلقائياً في **وضع العرض (Demo Mode)** ببيانات وحزم ZIP تجريبية صالحة للتحقق المحلي، مع تعطيل الرفع الدائم حتى ربط PostgreSQL.
+> إذا لم يُضبط `DATABASE_URL` يعمل الموقع تلقائياً في **وضع العرض التجريبي (Demo Mode)** بعرض نماذج تجريبية فقط حتى يتم ربط قاعدة بيانات Neon Postgres (`DATABASE_URL`)، وبعدها تظهر فقط الحزم الحقيقية المرفوعة من الاستديو.
 
 ---
 
@@ -38,7 +38,7 @@ npm run build
 | Variable | Required | Description |
 |---|---|---|
 | `DATABASE_URL` (or `POSTGRES_URL`) | For production / publishing | PostgreSQL connection string (Neon, Supabase, or local Postgres). Schema `0001..0003` auto-migrates once on startup using an advisory lock. |
-| `CATALOG_PUBLISH_TOKEN` | For publishing | Secret Bearer token checked in constant time by `POST /v1/packs` and `POST /api/library/publish`. |
+| `CATALOG_PUBLISH_TOKEN` | For Studio publishing | Secret Bearer token checked in constant time by `POST /v1/packs` (Studio-only publishing). |
 | `GITHUB_TOKEN` | Optional | Raises GitHub API rate limit when fetching latest release info (`releases/latest`). |
 
 ---

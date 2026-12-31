@@ -32,11 +32,6 @@ export function SiteHeader() {
       label: t.nav.downloads,
       active: false,
     },
-    {
-      href: "/publish",
-      label: t.nav.publish,
-      active: pathname.startsWith("/publish"),
-    },
   ];
 
   return (

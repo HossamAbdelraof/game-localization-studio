@@ -291,7 +291,6 @@ export interface Dictionary {
     home: string;
     library: string;
     downloads: string;
-    publish: string;
     github: string;
     langSwitch: string;
     langSwitchTitle: string;
@@ -383,6 +382,13 @@ export interface Dictionary {
     unsupportedTitle: string;
     unsupportedItems: string[];
   };
+  security: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    studioOnlyNote: string;
+    items: { title: string; desc: string }[];
+  };
   trust: {
     title: string;
     items: { title: string; desc: string }[];
@@ -427,7 +433,8 @@ export interface Dictionary {
     pageOf: string;
     demoBannerTitle: string;
     demoBannerText: string;
-    publishCta: string;
+    studioOnlyNote: string;
+    studioOnlyCta: string;
   };
   detail: {
     backToLibrary: string;
@@ -446,10 +453,20 @@ export interface Dictionary {
     author: string;
     tags: string;
     charactersTitle: string;
+    charactersSubtitle: string;
     charactersEmpty: string;
     characterName: string;
     characterRole: string;
     characterDialect: string;
+    dialogueSamplesTitle: string;
+    dialogueSamplesEmpty: string;
+    dialogueSamplesEmptyHint: string;
+    showSource: string;
+    hideSource: string;
+    originalLabel: string;
+    translatedLabel: string;
+    sampleCount: string;
+    sceneLabel: string;
     filesTitle: string;
     filesPath: string;
     filesType: string;
@@ -466,48 +483,6 @@ export interface Dictionary {
     versionsDate: string;
     versionsAction: string;
     download: string;
-  };
-  publish: {
-    eyebrow: string;
-    title: string;
-    subtitle: string;
-    demoWarningTitle: string;
-    demoWarningText: string;
-    disabledTitle: string;
-    disabledText: string;
-    formTitle: string;
-    formSubtitle: string;
-    dropTitle: string;
-    dropHint: string;
-    selectedFile: string;
-    removeFile: string;
-    tokenLabel: string;
-    tokenPlaceholder: string;
-    tokenHint: string;
-    engineLabel: string;
-    enginePlaceholder: string;
-    authorLabel: string;
-    authorPlaceholder: string;
-    descLabel: string;
-    descPlaceholder: string;
-    tagsLabel: string;
-    tagsPlaceholder: string;
-    submit: string;
-    submitting: string;
-    fileRequired: string;
-    fileTooLarge: string;
-    fileTypeInvalid: string;
-    tokenRequired: string;
-    successTitle: string;
-    successText: string;
-    openPack: string;
-    uploadAnother: string;
-    genericError: string;
-    studioTitle: string;
-    studioSubtitle: string;
-    catalogUrlLabel: string;
-    endpointsLabel: string;
-    studioSteps: string[];
   };
   footer: {
     tagline: string;
@@ -527,7 +502,6 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
       home: "الرئيسية",
       library: "المكتبة",
       downloads: "التنزيلات",
-      publish: "نشر حزمة",
       github: "GitHub",
       langSwitch: "EN",
       langSwitchTitle: "Switch to English (LTR)",
@@ -551,7 +525,8 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
       statGames: "لعبة مدعومة",
       statDownloads: "عملية تنزيل",
       statEngines: "محركات ألعاب",
-      demoNote: "بيانات عرض تجريبية محلية (بدون قاعدة بيانات PostgreSQL متصلة)",
+      demoNote:
+        "نماذج عرض تجريبية فقط — تُعرض مؤقتاً حتى يتم ربط قاعدة بيانات Neon Postgres (DATABASE_URL)، وبعدها تظهر الحزم الحقيقية المرفوعة من الاستديو فقط.",
       compareTitle: "لماذا الترجمة الأصلية المباشرة؟",
       compareSubtitle: "مقارنة مع محمّلات المودات التقليدية أثناء اللعب",
       compareNativeLabel: "Game Translation Lab",
@@ -619,7 +594,7 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
       title: "أبرز الترجمات المتاحة",
       subtitle: "حزم جاهزة للتنزيل المباشر أو التثبيت التلقائي عبر مثبّت لغات الألعاب.",
       viewAll: "عرض جميع الترجمات",
-      empty: "لا توجد حزم منشورة حالياً. يمكنك رفع أول حزمة من صفحة النشر.",
+      empty: "لا توجد حزم منشورة حالياً. رفع ونشر الترجمات يتم حصرياً من خلال برنامج الاستديو (Game Translation Lab).",
     },
     workflow: {
       eyebrow: "منهجية العمل",
@@ -684,6 +659,40 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
         "ملفات Godot .translation الثنائية المجمّعة",
       ],
     },
+    security: {
+      badge: "فحص أمني موثّق",
+      title: "حماية متعددة الطبقات ضد البرمجيات الخبيثة والحقن",
+      subtitle:
+        "رفع ونشر الترجمات يتم حصرياً من خلال برنامج الاستديو (Game Translation Lab) بعد الفحص الأمني التلقائي.",
+      studioOnlyNote:
+        "رفع ونشر الترجمات يتم حصرياً من خلال برنامج الاستديو (Game Translation Lab) بعد الفحص الأمني التلقائي.",
+      items: [
+        {
+          title: "نشر حصري من الاستديو",
+          desc: "لا يوجد رفع عبر المتصفح؛ النشر متاح فقط من تطبيق الاستديو بمصادقة Bearer Token.",
+        },
+        {
+          title: "فحص البصمة الثنائية (Magic Bytes)",
+          desc: "حظر فوري لأي ملف تنفيذي أو اختصار أو أرشيف متداخل (PE/MZ، ELF، Mach-O، LNK، MSI، Shebang، ZIP).",
+        },
+        {
+          title: "قائمة امتدادات مسموحة صارمة",
+          desc: "قبول صيغ النصوص والخطوط والباتشات الآمنة فقط مع قائمة حظر لـ 27 امتداداً تنفيذياً.",
+        },
+        {
+          title: "فحص أمان سكربتات Ren'Py",
+          desc: "فحص ثابت يمنع أي حقن بايثون أو استدعاءات نظام خطرة داخل ملفات lab_strings.rpy وlab_setup.rpy.",
+        },
+        {
+          title: "صفر ملفات غير مصرح بها",
+          desc: "رفض أي ملف مخفي أو إضافي غير مذكور في manifest.json، ورفض الروابط الرمزية والتشفير وقنابل الضغط.",
+        },
+        {
+          title: "توثيق كامل بـ SHA-256",
+          desc: "كل ملف داخل الحزمة والأرشيف بأكمله موثق ببصمة SHA-256 يتحقق منها الخادم والمثبّت.",
+        },
+      ],
+    },
     trust: {
       title: "مصمم للأمان القانوني والتقني",
       items: [
@@ -743,10 +752,12 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
       prev: "السابق",
       next: "التالي",
       pageOf: "صفحة {page} من {total}",
-      demoBannerTitle: "وضع العرض التجريبي (Demo Mode)",
+      demoBannerTitle: "وضع العرض التجريبي (نماذج فقط)",
       demoBannerText:
-        "الموقع يعمل حالياً بدون متغير DATABASE_URL. الحزم المعروضة هي نماذج توضيحية بأرشيفات ZIP صالحة للاختبار المحلي.",
-      publishCta: "رفع حزمة جديدة",
+        "الألعاب المعروضة حالياً هي نماذج عرض تجريبية فقط تُعرض مؤقتاً حتى يتم ربط قاعدة بيانات Neon Postgres (DATABASE_URL). بعد الربط ستظهر فقط الحزم الحقيقية المرفوعة حصرياً من برنامج الاستديو.",
+      studioOnlyNote:
+        "رفع ونشر الترجمات يتم حصرياً من خلال برنامج الاستديو (Game Translation Lab) بعد الفحص الأمني التلقائي.",
+      studioOnlyCta: "تنزيل الاستديو",
     },
     detail: {
       backToLibrary: "العودة إلى المكتبة",
@@ -769,11 +780,22 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
       gameBuild: "بنية اللعبة المتوافقة",
       author: "الناشر",
       tags: "الوسوم",
-      charactersTitle: "الشخصيات وتوزيع اللهجات",
+      charactersTitle: "مراجعة حوارات الشخصيات",
+      charactersSubtitle:
+        "اختر أي شخصية لمعاينة لهجتها وأمثلة حية من حواراتها المترجمة قبل التنزيل.",
       charactersEmpty: "لا يتضمن البيان جدول شخصيات منفصل لهذه الحزمة.",
       characterName: "الشخصية",
       characterRole: "الدور / الملاحظات",
       characterDialect: "اللهجة",
+      dialogueSamplesTitle: "عيّنات من الحوارات المترجمة",
+      dialogueSamplesEmpty: "لا تتضمن هذه الحزمة عيّنات حوار لهذه الشخصية حالياً.",
+      dialogueSamplesEmptyHint: "يمكنك الاطلاع على ملف الشخصية واللهجة المعتمدة أعلاه.",
+      showSource: "إظهار النص الأصلي",
+      hideSource: "إخفاء النص الأصلي",
+      originalLabel: "النص الأصلي",
+      translatedLabel: "الترجمة العربية",
+      sampleCount: "عيّنة",
+      sceneLabel: "المشهد",
       filesTitle: "الملفات والباتشات الثنائية",
       filesPath: "المسار داخل اللعبة",
       filesType: "النوع",
@@ -790,53 +812,6 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
       versionsDate: "التاريخ",
       versionsAction: "تنزيل",
       download: "تنزيل",
-    },
-    publish: {
-      eyebrow: "وحدة النشر",
-      title: "نشر حزمة ترجمة جديدة",
-      subtitle: "ارفع ملف ZIP معتمد مباشرةً من المتصفح أو اربط استوديو ترجمة الألعاب بهذه المنصة.",
-      demoWarningTitle: "النشر معطّل مؤقتاً (وضع العرض التجريبي)",
-      demoWarningText:
-        "لتمكين النشر الدائم، أضف متغير DATABASE_URL (مثل Neon Postgres) ومتغير CATALOG_PUBLISH_TOKEN في إعدادات الخادم.",
-      disabledTitle: "مفتاح النشر غير مضبوط",
-      disabledText: "قم بتعيين CATALOG_PUBLISH_TOKEN على الخادم لتفعيل رفع الحزم عبر المتصفح أو الاستديو.",
-      formTitle: "الرفع عبر المتصفح",
-      formSubtitle: "الحد الأقصى لحجم الأرشيف 4.4 م.ب عبر دوال Vercel.",
-      dropTitle: "اسحب ملف الـ ZIP هنا أو اضغط للاختيار",
-      dropHint: "يجب أن يحتوي الأرشيف على manifest.json بصلاحية schema_version = 1",
-      selectedFile: "الملف المحدد",
-      removeFile: "إزالة",
-      tokenLabel: "رمز النشر (Bearer Token)",
-      tokenPlaceholder: "أدخل CATALOG_PUBLISH_TOKEN",
-      tokenHint: "لا يتم حفظ الرمز في المتصفح أبداً ويُستخدم لهذا الطلب فقط.",
-      engineLabel: "محرك اللعبة (اختياري)",
-      enginePlaceholder: "مثال: Unity أو Unreal أو Godot",
-      authorLabel: "اسم المترجم / الفريق (اختياري)",
-      authorPlaceholder: "مثال: فريق تعريب الألعاب",
-      descLabel: "وصف مختصر للحزمة (اختياري)",
-      descPlaceholder: "ماذا تشمل هذه الترجمة؟ اللهجات المستخدمة، الخط، ملاحظات مهمة...",
-      tagsLabel: "الوسوم (اختياري، مفصولة بفاصلة)",
-      tagsPlaceholder: "rpg, story, multi-dialect",
-      submit: "تحقق ونشر الحزمة",
-      submitting: "جارٍ التحقق والرفع...",
-      fileRequired: "يرجى اختيار ملف ZIP أولاً.",
-      fileTooLarge: "حجم الملف يتجاوز الحد المسموح به (4.4 م.ب).",
-      fileTypeInvalid: "الملف يجب أن يكون بامتداد .zip فقط.",
-      tokenRequired: "يرجى إدخال رمز النشر للمتابعة.",
-      successTitle: "تم نشر الحزمة بنجاح!",
-      successText: "أصبحت الحزمة متاحة الآن في المكتبة ولدى مثبّت لغات الألعاب.",
-      openPack: "عرض صفحة الحزمة",
-      uploadAnother: "رفع حزمة أخرى",
-      genericError: "حدث خطأ أثناء نشر الحزمة.",
-      studioTitle: "النشر المباشر من الاستديو",
-      studioSubtitle: "اربط Game Translation Lab وGame Language Installer بنفس عنوان هذه المنصة.",
-      catalogUrlLabel: "عنوان الكتالوج (Catalog URL)",
-      endpointsLabel: "نقاط النهاية المتوافقة مع سطح المكتب",
-      studioSteps: [
-        "افتح Game Translation Lab وانتقل إلى تبويب النشر (Publish).",
-        "الصق عنوان الكتالوج أعلاه وأدخل رمز CATALOG_PUBLISH_TOKEN.",
-        "اضغط نشر بعد تصدير الحزمة ليظهر تحديث جديد تلقائياً لدى اللاعبين في المثبّت.",
-      ],
     },
     footer: {
       tagline: "منصة مفتوحة المصدر لتعريب الألعاب بلهجات عربية حيّة بدون مودات وبأعلى أمان تقني وقانوني.",
@@ -855,7 +830,6 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
       home: "Home",
       library: "Library",
       downloads: "Downloads",
-      publish: "Publish",
       github: "GitHub",
       langSwitch: "العربية",
       langSwitchTitle: "التبديل إلى العربية (RTL)",
@@ -879,7 +853,8 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
       statGames: "Supported games",
       statDownloads: "Downloads",
       statEngines: "Game engines",
-      demoNote: "Showing local demo seed data (no PostgreSQL database connected)",
+      demoNote:
+        "Demo showcase samples only — displayed until Neon Postgres (DATABASE_URL) is connected, after which only real Studio-published packs appear.",
       compareTitle: "Why native direct localization?",
       compareSubtitle: "Compared with runtime mod loaders during gameplay",
       compareNativeLabel: "Game Translation Lab",
@@ -947,7 +922,7 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
       title: "Featured translation packs",
       subtitle: "Ready to download directly as ZIP or install automatically with Game Language Installer.",
       viewAll: "Browse all translations",
-      empty: "No packs published yet. Upload the first pack from the Publish console.",
+      empty: "No packs published yet. Publishing is exclusively through Game Translation Lab Studio after automated security scanning.",
     },
     workflow: {
       eyebrow: "How it works",
@@ -1012,6 +987,40 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
         "Compiled Godot binary .translation resources",
       ],
     },
+    security: {
+      badge: "Security Verified",
+      title: "Multi-layer anti-malware & injection protection",
+      subtitle:
+        "Publishing is exclusively through Game Translation Lab Studio after automated security scanning.",
+      studioOnlyNote:
+        "Publishing is exclusively through Game Translation Lab Studio after automated security scanning.",
+      items: [
+        {
+          title: "Studio-only publishing",
+          desc: "No web upload form exists; packs can only be published from Studio using Bearer token auth.",
+        },
+        {
+          title: "Magic-byte executable blocking",
+          desc: "Inspects every file header to block disguised PE/MZ, ELF, Mach-O, LNK, MSI, shebang, and nested ZIP payloads.",
+        },
+        {
+          title: "Strict extension allowlist",
+          desc: "Allows only safe localization, font, and patch extensions on top of the 27-extension executable blocklist.",
+        },
+        {
+          title: "Ren'Py script safety scan",
+          desc: "Statically scans allowed lab_strings.rpy and lab_setup.rpy files to reject Python code-injection constructs.",
+        },
+        {
+          title: "Zero unmanifested files",
+          desc: "Rejects any hidden/extra entry not declared in manifest.json, plus symlinks, encrypted entries, and zip bombs.",
+        },
+        {
+          title: "SHA-256 verification",
+          desc: "Every file inside the pack and the archive itself is verified against SHA-256 on server and Installer.",
+        },
+      ],
+    },
     trust: {
       title: "Built for legal & technical safety",
       items: [
@@ -1071,10 +1080,12 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
       prev: "Previous",
       next: "Next",
       pageOf: "Page {page} of {total}",
-      demoBannerTitle: "Demo Mode Active",
+      demoBannerTitle: "Demo Mode (Sample Showcase Only)",
       demoBannerText:
-        "No DATABASE_URL is configured on this server. Displayed packs are sample entries with valid downloadable ZIP archives for local verification.",
-      publishCta: "Publish a pack",
+        "The games currently shown are sample demo entries displayed temporarily until Neon Postgres (DATABASE_URL) is connected. Once connected, only real packs published exclusively from Studio will appear.",
+      studioOnlyNote:
+        "Publishing is exclusively through Game Translation Lab Studio after automated security scanning.",
+      studioOnlyCta: "Download Studio",
     },
     detail: {
       backToLibrary: "Back to library",
@@ -1097,11 +1108,22 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
       gameBuild: "Target game build",
       author: "Author",
       tags: "Tags",
-      charactersTitle: "Cast & dialect assignments",
+      charactersTitle: "Character Dialogue Review",
+      charactersSubtitle:
+        "Select any character to preview their dialect tone and sample translated lines before downloading.",
       charactersEmpty: "This manifest does not include a separate character table.",
       characterName: "Character",
       characterRole: "Role / notes",
       characterDialect: "Dialect",
+      dialogueSamplesTitle: "Sample translated lines",
+      dialogueSamplesEmpty: "No dialogue samples were bundled for this character yet.",
+      dialogueSamplesEmptyHint: "Review the character profile and assigned dialect above.",
+      showSource: "Show Original English",
+      hideSource: "Hide Original English",
+      originalLabel: "Original",
+      translatedLabel: "Arabic translation",
+      sampleCount: "samples",
+      sceneLabel: "Scene",
       filesTitle: "Files & binary patches",
       filesPath: "Relative game path",
       filesType: "Type",
@@ -1118,53 +1140,6 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
       versionsDate: "Published",
       versionsAction: "Archive",
       download: "Download",
-    },
-    publish: {
-      eyebrow: "Publish Console",
-      title: "Publish a translation pack",
-      subtitle: "Upload a validated ZIP archive directly from the browser or connect Game Translation Lab to this catalog.",
-      demoWarningTitle: "Publishing disabled (Demo Mode)",
-      demoWarningText:
-        "Configure DATABASE_URL (e.g. Neon Postgres) and CATALOG_PUBLISH_TOKEN on the server to enable persistent uploads.",
-      disabledTitle: "Publish token not configured",
-      disabledText: "Set CATALOG_PUBLISH_TOKEN in your server environment to enable web and desktop publishing.",
-      formTitle: "Web ZIP upload",
-      formSubtitle: "Maximum archive size is 4.4 MB for Vercel Function uploads.",
-      dropTitle: "Drop a .zip pack here or click to browse",
-      dropHint: "Archive must include a valid manifest.json (schema_version = 1)",
-      selectedFile: "Selected file",
-      removeFile: "Remove",
-      tokenLabel: "Publish token (Bearer)",
-      tokenPlaceholder: "Enter CATALOG_PUBLISH_TOKEN",
-      tokenHint: "Never persisted in localStorage — sent only with this request.",
-      engineLabel: "Game engine (optional)",
-      enginePlaceholder: "e.g. Unity, Unreal, Godot",
-      authorLabel: "Author / team name (optional)",
-      authorPlaceholder: "e.g. Arabic Localization Team",
-      descLabel: "Short description (optional)",
-      descPlaceholder: "What does this pack cover? Dialects, fonts, compatibility notes...",
-      tagsLabel: "Tags (optional, comma-separated)",
-      tagsPlaceholder: "rpg, story, multi-dialect",
-      submit: "Validate & publish pack",
-      submitting: "Validating & uploading...",
-      fileRequired: "Please choose a .zip file first.",
-      fileTooLarge: "File exceeds the 4.4 MB upload limit.",
-      fileTypeInvalid: "Only .zip archives are accepted.",
-      tokenRequired: "Please enter the Bearer publish token.",
-      successTitle: "Pack published successfully!",
-      successText: "Your pack is now live in the web library and available to Game Language Installer.",
-      openPack: "Open pack page",
-      uploadAnother: "Upload another pack",
-      genericError: "Failed to publish the pack.",
-      studioTitle: "Connect Studio & Installer",
-      studioSubtitle: "Point both desktop apps to this deployment's HTTPS origin.",
-      catalogUrlLabel: "Catalog URL",
-      endpointsLabel: "Desktop-compatible endpoints",
-      studioSteps: [
-        "Open Game Translation Lab and switch to the Publish tab.",
-        "Paste the Catalog URL above and enter your CATALOG_PUBLISH_TOKEN.",
-        "Publish after exporting — Game Language Installer detects updates automatically.",
-      ],
     },
     footer: {
       tagline: "Open-source platform for expressive, zero-mod Arabic game localization with binary-diff safety.",

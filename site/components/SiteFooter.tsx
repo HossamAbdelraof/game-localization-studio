@@ -49,11 +49,6 @@ export function SiteFooter() {
                   {t.nav.downloads}
                 </Link>
               </li>
-              <li>
-                <Link href="/publish" className="transition hover:text-ink">
-                  {t.nav.publish}
-                </Link>
-              </li>
             </ul>
           </div>
 

@@ -14,6 +14,7 @@ import {
   Gauge,
   Languages,
   Layers,
+  Lock,
   ShieldCheck,
   Sparkles,
   X,
@@ -439,6 +440,47 @@ export function LandingClient({
               ))}
             </ul>
           ) : null}
+        </div>
+      </section>
+
+      {/* SECURITY VERIFIED SECTION */}
+      <section className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
+        <div className="card-surface rounded-3xl border border-ok/30 bg-ok/5 p-6 sm:p-10">
+          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-ok/35 bg-ok/15 px-3 py-1 text-xs font-semibold text-ok">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>{t.security.badge}</span>
+              </span>
+              <h2 className="mt-3 text-2xl font-bold text-ink sm:text-3xl">
+                {t.security.title}
+              </h2>
+              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
+                {t.security.subtitle}
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-2 rounded-2xl border border-ok/35 bg-surface px-4 py-2.5 text-xs font-semibold text-ok">
+              <Lock className="h-4 w-4" />
+              <span>{t.security.badge}</span>
+            </span>
+          </div>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {t.security.items.map((item) => (
+              <div
+                key={item.title}
+                className="rounded-2xl border border-border bg-surface p-4"
+              >
+                <div className="flex items-center gap-2">
+                  <Check className="h-4 w-4 shrink-0 text-ok" />
+                  <h3 className="text-sm font-bold text-ink">{item.title}</h3>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                  {item.desc}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 

@@ -1,30 +1,102 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Check,
   Download,
+  Eye,
+  EyeOff,
   FileCode2,
   History,
   Layers,
+  Lock,
+  MessageSquareQuote,
   PackageCheck,
   ShieldCheck,
   Sparkles,
   Users,
 } from "lucide-react";
-import type { PackDetailResponse } from "@/lib/types";
+import type { PackCharacterEntry, PackDetailResponse } from "@/lib/types";
 import {
   formatBytes,
   formatDate,
   formatNumber,
+  getDialectInfo,
   getDialectLabel,
   getDialectTone,
   getEngineTone,
 } from "@/lib/i18n";
 import { CopyButton } from "./CopyButton";
 import { usePreferences } from "./PreferencesProvider";
+
+const TRUSTED_AVATAR_HOSTS = new Set([
+  "upload.wikimedia.org",
+  "static.wikia.nocookie.net",
+  "images.wikia.com",
+  "vignette.wikia.nocookie.net",
+]);
+
+function safeClientAvatarUrl(url: string | null | undefined): string | null {
+  if (!url || url.length > 512) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return null;
+    if (parsed.username !== "" || parsed.password !== "") return null;
+    if (!TRUSTED_AVATAR_HOSTS.has(parsed.hostname.toLowerCase())) return null;
+    const normalized = parsed.toString();
+    return normalized.length <= 512 ? normalized : null;
+  } catch {
+    return null;
+  }
+}
+
+function getInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  if (words.length === 1) return Array.from(words[0]).slice(0, 2).join("").toUpperCase();
+  return `${Array.from(words[0])[0] ?? ""}${Array.from(words[1])[0] ?? ""}`.toUpperCase();
+}
+
+function CharacterAvatar({
+  character,
+  size = "md",
+}: {
+  character: PackCharacterEntry;
+  size?: "md" | "lg";
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const safeUrl = safeClientAvatarUrl(character.avatar_url);
+  const tone = getDialectTone(character.dialect);
+  const dims = size === "lg" ? "h-16 w-16 text-lg" : "h-11 w-11 text-sm";
+
+  if (safeUrl && !imgFailed) {
+    return (
+      <img
+        src={safeUrl}
+        alt={character.name}
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        decoding="async"
+        onError={() => setImgFailed(true)}
+        className={`${dims} shrink-0 rounded-2xl border border-border object-cover`}
+      />
+    );
+  }
+
+  return (
+    <span
+      data-tone={tone}
+      className={`tone-pill ${dims} flex shrink-0 items-center justify-center rounded-2xl font-bold`}
+      aria-hidden="true"
+    >
+      {getInitials(character.name)}
+    </span>
+  );
+}
 
 export function PackDetailView({ data }: { data: PackDetailResponse }) {
   const { lang, dir, t } = usePreferences();
@@ -35,6 +107,13 @@ export function PackDetailView({ data }: { data: PackDetailResponse }) {
   const files = manifest.files ?? [];
   const engineTone = getEngineTone(pack.engine);
   const dialectTone = getDialectTone(pack.dialect);
+
+  const [selectedCharIdx, setSelectedCharIdx] = useState(0);
+  const [showSource, setShowSource] = useState(false);
+
+  const activeCharacter = characters[selectedCharIdx] ?? characters[0] ?? null;
+  const activeSamples = activeCharacter?.dialogue_samples ?? [];
+  const activeDialectInfo = getDialectInfo(activeCharacter?.dialect);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -76,6 +155,10 @@ export function PackDetailView({ data }: { data: PackDetailResponse }) {
                   {pack.locale} · v{pack.latest_version}
                 </bdi>
               </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-ok/35 bg-ok/15 px-2.5 py-1 text-xs font-semibold text-ok">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {t.security.badge}
+              </span>
               {pack.featured ? (
                 <span className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/15 px-2.5 py-1 text-xs font-semibold text-accent">
                   <Sparkles className="h-3.5 w-3.5" />
@@ -101,7 +184,7 @@ export function PackDetailView({ data }: { data: PackDetailResponse }) {
                     key={tag}
                     className="rounded-lg border border-border bg-bg-elev px-2.5 py-1 text-xs text-muted"
                   >
-                    #{tag}
+                    <bdi dir="ltr">#{tag}</bdi>
                   </span>
                 ))}
               </div>
@@ -153,6 +236,249 @@ export function PackDetailView({ data }: { data: PackDetailResponse }) {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Security Verified */}
+      <div className="card-surface mt-6 rounded-2xl border border-ok/30 bg-ok/5 p-6">
+        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-ok">
+              <ShieldCheck className="h-5 w-5" />
+              <span>{t.security.badge}</span>
+            </h2>
+            <p className="mt-1 text-xs text-ink-soft sm:text-sm">
+              {t.security.studioOnlyNote}
+            </p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-ok/30 bg-surface px-3 py-1 text-xs font-semibold text-ok">
+            <Lock className="h-3.5 w-3.5" />
+            <span>{t.security.items[0]?.title}</span>
+          </span>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {t.security.items.map((item) => (
+            <div
+              key={item.title}
+              className="rounded-xl border border-border bg-surface/90 p-3.5"
+            >
+              <div className="flex items-center gap-2 text-xs font-bold text-ink">
+                <Check className="h-3.5 w-3.5 shrink-0 text-ok" />
+                <span>{item.title}</span>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                {item.desc}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Interactive Character Dialogue Review */}
+      <div className="card-surface mt-6 rounded-2xl p-6">
+        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+              <Users className="h-5 w-5 text-accent" />
+              <span>{t.detail.charactersTitle}</span>
+            </h2>
+            <p className="mt-1 text-xs text-muted sm:text-sm">
+              {t.detail.charactersSubtitle}
+            </p>
+          </div>
+          <span className="font-mono-data rounded-full bg-surface-2 px-3 py-1 text-xs font-medium text-muted">
+            <bdi dir="ltr">{characters.length}</bdi> {t.pack.characters}
+          </span>
+        </div>
+
+        {characters.length > 0 && activeCharacter ? (
+          <div className="mt-5 grid gap-5 lg:grid-cols-12">
+            {/* Character selector cards */}
+            <div className="space-y-2.5 lg:col-span-4">
+              {characters.map((ch, idx) => {
+                const isSelected = idx === selectedCharIdx;
+                const sampleCount = ch.dialogue_samples?.length ?? 0;
+                return (
+                  <button
+                    key={`${ch.name}-${idx}`}
+                    type="button"
+                    onClick={() => setSelectedCharIdx(idx)}
+                    className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-start transition ${
+                      isSelected
+                        ? "border-accent bg-accent/10 shadow-[0_10px_26px_-14px_rgba(79,140,255,0.55)]"
+                        : "border-border bg-bg-elev hover:border-border-strong hover:bg-surface-hover"
+                    }`}
+                    aria-pressed={isSelected}
+                  >
+                    <CharacterAvatar character={ch} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-bold text-ink">
+                          <bdi dir="auto">{ch.name}</bdi>
+                        </span>
+                        {sampleCount > 0 ? (
+                          <span className="font-mono-data shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold text-muted">
+                            <bdi dir="ltr">{sampleCount}</bdi>
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span
+                          data-tone={getDialectTone(ch.dialect)}
+                          className="tone-pill inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                        >
+                          {getDialectLabel(ch.dialect, lang)}
+                        </span>
+                        {ch.group ? (
+                          <span className="truncate rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-ink-soft">
+                            <bdi dir="auto">{ch.group}</bdi>
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Selected character profile & dialogue review */}
+            <div className="rounded-2xl border border-border bg-bg-elev p-5 lg:col-span-8">
+              <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-4">
+                  <CharacterAvatar character={activeCharacter} size="lg" />
+                  <div className="min-w-0">
+                    <h3 className="text-xl font-extrabold text-ink">
+                      <bdi dir="auto">{activeCharacter.name}</bdi>
+                    </h3>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <span
+                        data-tone={getDialectTone(activeCharacter.dialect)}
+                        className="tone-pill inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                      >
+                        {getDialectLabel(activeCharacter.dialect, lang)}
+                      </span>
+                      {activeCharacter.group ? (
+                        <span className="rounded-lg border border-border bg-surface px-2 py-0.5 text-xs text-ink-soft">
+                          <bdi dir="auto">{activeCharacter.group}</bdi>
+                        </span>
+                      ) : null}
+                    </div>
+                    {activeCharacter.notes ? (
+                      <p className="mt-2 text-xs leading-relaxed text-muted sm:text-sm">
+                        {activeCharacter.notes}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
+                {activeSamples.some((s) => Boolean(s.source)) ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowSource((prev) => !prev)}
+                    className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                      showSource
+                        ? "border-accent bg-accent/15 text-accent"
+                        : "border-border bg-surface text-ink-soft hover:border-border-strong hover:text-ink"
+                    }`}
+                    aria-pressed={showSource}
+                  >
+                    {showSource ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                    <span>{showSource ? t.detail.hideSource : t.detail.showSource}</span>
+                  </button>
+                ) : null}
+              </div>
+
+              {activeSamples.length > 0 ? (
+                <div className="mt-4">
+                  <div className="mb-3 flex items-center justify-between text-xs font-semibold text-muted">
+                    <span className="inline-flex items-center gap-1.5">
+                      <MessageSquareQuote className="h-4 w-4 text-accent" />
+                      <span>{t.detail.dialogueSamplesTitle}</span>
+                    </span>
+                    <span className="font-mono-data">
+                      <bdi dir="ltr">{activeSamples.length}</bdi> {t.detail.sampleCount}
+                    </span>
+                  </div>
+
+                  <div className="space-y-3">
+                    {activeSamples.map((sample, sIdx) => (
+                      <div
+                        key={`${selectedCharIdx}-${sIdx}`}
+                        className="rounded-2xl border border-border bg-surface p-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                          <span className="font-semibold text-accent">
+                            {t.detail.translatedLabel}
+                          </span>
+                          {sample.scene ? (
+                            <span className="rounded-md border border-border bg-bg-elev px-2 py-0.5 text-muted">
+                              {t.detail.sceneLabel}: <bdi dir="auto">{sample.scene}</bdi>
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <p
+                          dir="rtl"
+                          className="font-amiri mt-2 text-lg leading-relaxed text-ink sm:text-xl"
+                          style={{ textAlign: "right" }}
+                        >
+                          «{sample.translated}»
+                        </p>
+
+                        {showSource && sample.source ? (
+                          <div className="mt-3 rounded-xl border border-border/80 bg-bg-elev px-3.5 py-2.5">
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                              {t.detail.originalLabel}
+                            </div>
+                            <p
+                              dir="ltr"
+                              className="mt-1 text-xs leading-relaxed text-ink-soft sm:text-sm"
+                              style={{ textAlign: "left" }}
+                            >
+                              “{sample.source}”
+                            </p>
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4 rounded-2xl border border-dashed border-border-strong bg-surface/60 p-6 text-center">
+                  <MessageSquareQuote className="mx-auto h-6 w-6 text-muted" />
+                  <p className="mt-2 text-sm font-semibold text-ink">
+                    {t.detail.dialogueSamplesEmpty}
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    {t.detail.dialogueSamplesEmptyHint}
+                  </p>
+                  {activeDialectInfo ? (
+                    <div className="mx-auto mt-4 max-w-md rounded-xl border border-border bg-bg-elev p-3.5">
+                      <p
+                        dir="rtl"
+                        className="font-amiri text-base text-ink"
+                        style={{ textAlign: "center" }}
+                      >
+                        «{activeDialectInfo.sampleAr}»
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted">
+                        {lang === "ar"
+                          ? activeDialectInfo.rolesAr
+                          : activeDialectInfo.rolesEn}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-muted">{t.detail.charactersEmpty}</p>
+        )}
       </div>
 
       {/* Metadata + Install Guide */}
@@ -213,69 +539,6 @@ export function PackDetailView({ data }: { data: PackDetailResponse }) {
             ))}
           </dl>
         </div>
-      </div>
-
-      {/* Characters */}
-      <div className="card-surface mt-6 rounded-2xl p-6">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-            <Users className="h-5 w-5 text-accent" />
-            <span>{t.detail.charactersTitle}</span>
-          </h2>
-          <span className="font-mono-data rounded-full bg-surface-2 px-2.5 py-0.5 text-xs text-muted">
-            <bdi dir="ltr">{characters.length}</bdi>
-          </span>
-        </div>
-
-        {characters.length > 0 ? (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[540px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted">
-                  <th className="py-2.5 pe-4 text-start font-semibold">
-                    {t.detail.characterName}
-                  </th>
-                  <th className="px-4 py-2.5 text-start font-semibold">
-                    {t.detail.characterDialect}
-                  </th>
-                  <th className="py-2.5 ps-4 text-start font-semibold">
-                    {t.detail.characterRole}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {characters.map((ch, idx) => (
-                  <tr
-                    key={`${ch.name}-${idx}`}
-                    className="border-b border-border/60 last:border-b-0"
-                  >
-                    <td className="py-3 pe-4 font-semibold text-ink">
-                      <bdi dir="auto">{ch.name}</bdi>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        data-tone={getDialectTone(ch.dialect)}
-                        className="tone-pill inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                      >
-                        {getDialectLabel(ch.dialect, lang)}
-                      </span>
-                    </td>
-                    <td className="py-3 ps-4 text-muted">
-                      {ch.group ? (
-                        <span className="me-2 rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-soft">
-                          <bdi dir="auto">{ch.group}</bdi>
-                        </span>
-                      ) : null}
-                      <span>{ch.notes || "—"}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-muted">{t.detail.charactersEmpty}</p>
-        )}
       </div>
 
       {/* Files & Binary Patches */}
