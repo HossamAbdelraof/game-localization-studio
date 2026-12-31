@@ -1,4 +1,4 @@
-# Only the Rust sources the catalog needs may leave this computer.
+# Only the catalog and web portal sources may leave this computer.
 /*
 !/Cargo.toml
 !/Cargo.lock
@@ -6,4 +6,9 @@
 !/migrations
 !/accents
 !/fonts
+!/site
 target
+site/node_modules
+site/.next
+site/.vercel
+site/.env*.local

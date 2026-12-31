@@ -19,8 +19,8 @@ use std::{
 
 /// Set `CATALOG_URL` when building a release that talks to a hosted catalog.
 const DEFAULT_CATALOG: &str = match option_env!("CATALOG_URL") {
-    Some(url) => url,
-    None => "http://127.0.0.1:3000",
+    Some(url) if !url.is_empty() => url,
+    _ => "http://127.0.0.1:3000",
 };
 
 struct Game {

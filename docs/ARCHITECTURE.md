@@ -18,7 +18,9 @@ crates/
   installer-core/   Transactional install, verified backup and restore
   catalog-core/     Catalog types and HTTP client used by both apps
   catalog-api/      Catalog server: local binary and Vercel Function
-migrations/         PostgreSQL schema
+site/               Unified Next.js web portal (landing page, library, publish UI)
+                    and PostgreSQL-backed /v1/* catalog API on Vercel
+migrations/         PostgreSQL schema (0001..0003)
 accents/            Editable written-dialect accent presets (JSON)
 skills/             Agent translation workflow and design/review/loop guidance
 docs/               Architecture, pack contract, review, UI acceptance
@@ -43,7 +45,12 @@ The Installer is a separate app. It must identify pristine originals, record the
 
 ## Catalog deployment target
 
-`catalog-api` runs as a local server or as a Vercel Function backed by a PostgreSQL database such as Neon. Upload validates the token, manifest, limits and file hashes, then stores metadata and archive in one transaction. Published versions are immutable. Archives live in PostgreSQL while packs stay under the 4.4 MB Vercel body limit; move them to object storage if that becomes too small.
+Two compatible deployments share the same PostgreSQL schema (`migrations/0001..0003`) and `/v1/*` contract used by `lab-app` and `installer-app`:
+
+- **`site/` (recommended on Vercel):** Unified Next.js App Router deployment serving the bilingual AR/EN landing page, browsable translation library, web upload UI, and `/v1/packs` + `/v1/packs/{pack_id}/versions/{version}/archive` on one HTTPS origin. Uses `DATABASE_URL` (Neon Postgres on Vercel Marketplace or Supabase Postgres) with an automatic demo mode when unset. Mutable download counters live in `translation_packs` and `pack_version_stats` so `pack_versions` remains strictly immutable.
+- **`crates/catalog-api` (Rust server):** Runs as a local binary or standalone Vercel Function.
+
+In both cases, upload validates the Bearer token, manifest, limits, and file hashes, then stores metadata and archive in one transaction. Published versions are immutable. Archives live in PostgreSQL while packs stay under the 4.4 MB Vercel body limit; move them to object storage if that becomes too small. The release workflow reads GitHub Actions variable `CATALOG_URL` and bakes it into both desktop apps (empty/unset safely falls back to `http://127.0.0.1:3000`).
 
 ## Current implementation status
 

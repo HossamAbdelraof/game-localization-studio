@@ -19,6 +19,8 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked
       - name: Build
+        env:
+          CATALOG_URL: ${{ vars.CATALOG_URL }}
         run: cargo build --release --locked -p game-translation-lab -p game-language-installer
       - name: Package
         shell: pwsh

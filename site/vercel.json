@@ -1,0 +1,10 @@
+{
+  "functions": {
+    "app/v1/**/*": {
+      "maxDuration": 30
+    },
+    "app/api/**/*": {
+      "maxDuration": 30
+    }
+  }
+}

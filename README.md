@@ -7,6 +7,7 @@
 | **Game Translation Lab** (`crates/lab-app`) | يستخرج نصوص اللعبة، يترجمها بنموذج لغوي حسب لهجة كل شخصية، تراجعها، ثم يرفع الحزمة إلى قاعدة البيانات |
 | **Game Language Installer** (`crates/installer-app`) | يعرض الألعاب المثبتة وهل لها ترجمة أم لا، يحمّل الترجمة ويثبتها، ويستعيد الملفات الأصلية |
 | **Catalog API** (`crates/catalog-api`) | يحفظ الحزم في PostgreSQL، محلياً أو على Vercel |
+| **Web Portal & Catalog** (`site/`) | واجهة الويب (الصفحة الرئيسية، مكتبة الترجمات، صفحة النشر) مع نفس واجهة `/v1/packs` في نشر واحد على Vercel |
 
 ## التنزيل
 
@@ -47,9 +48,9 @@ cargo run --release -p game-language-installer
 
 غير مدعوم: أرشيفات IoStore و Addressables بضغط LZMA، وملفات `.rpa` و `.rpyc`، وملفات Godot المترجمة `.translation`.
 
-## قاعدة البيانات على Vercel
+## قاعدة البيانات وموقع الويب على Vercel
 
-الاختيار المقترح هو **Neon Postgres** من Vercel Marketplace. التفاصيل في [crates/catalog-api/README.md](crates/catalog-api/README.md). بعد النشر ابنِ البرنامجين بعنوان الخادم ليكون هو الافتراضي:
+الاختيار المقترح هو **Neon Postgres** من Vercel Marketplace. لنشر الموقع الكامل (صفحة التعريف + مكتبة الترجمات + واجهة `/v1/packs`) انظر [site/README.md](site/README.md) (اضبط Root Directory على `site`). تبقى تفاصيل خادم Rust المستقل في [crates/catalog-api/README.md](crates/catalog-api/README.md). بعد النشر أضف المتغير `CATALOG_URL` في إعدادات GitHub Actions (`vars.CATALOG_URL`) ليُدمج تلقائياً في الإصدارات، أو ابنِ البرنامجين محلياً به:
 
 ```powershell
 $env:CATALOG_URL = "https://YOUR-PROJECT.vercel.app"; cargo build --release --workspace
