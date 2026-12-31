@@ -1007,8 +1007,23 @@ pre {
 .checklist .ok { color: var(--ok); font-weight: 700; }
 .checklist .warn { color: var(--warn); font-weight: 700; }
 .sub-box { margin-block-start: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.pub-primary-actions { display: flex; flex-direction: column; gap: 8px; }
+.catalog-status {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 6px 9px; border-radius: var(--radius-sm);
+  background: var(--bg-elev); border: 1px solid var(--border);
+  line-height: 1.4;
+}
+.catalog-status .path { color: var(--muted); word-break: break-all; }
+.upload-result { display: flex; flex-direction: column; gap: 6px; }
+.upload-result-url {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  flex-wrap: wrap;
+}
+.upload-result-url .path { flex: 1; min-width: 0; word-break: break-all; }
 .upload-box { padding-block-start: 8px; border-block-start: 1px solid var(--border); }
-.upload-box summary { font-size: 12.5px; font-weight: 600; color: var(--accent); }
+.upload-box summary { font-size: 12.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.upload-box summary:hover { color: var(--accent); }
 .upload-fields { display: flex; flex-direction: column; gap: 8px; margin-block-start: 8px; }
 
 /* Direct Game Install & Restore controls */

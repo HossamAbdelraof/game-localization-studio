@@ -884,30 +884,40 @@
                   <ul id="pub-checklist" class="checklist"></ul>
                   <p id="pack-blocked" class="notice warn sm-text" hidden></p>
                   <button type="button" id="pack-fix" class="btn sm full" hidden data-ar="إكمال الخطوة الناقصة" data-en="Go fix this"></button>
-                  <button type="button" id="save-pack" class="btn primary lg full" data-ar="حفظ حزمة الترجمة (ZIP)…" data-en="Save Pack as ZIP…"></button>
 
-                  <!-- Direct Install & Restore inside Studio -->
+                  <!-- Primary 1-Click Publish to Platform -->
+                  <div class="pub-primary-actions">
+                    <button type="button" id="upload-pack" class="btn primary lg full" data-ar="رفع إلى المنصة" data-en="Publish to Platform"></button>
+                    <div id="catalog-status" class="catalog-status">
+                      <span id="catalog-status-dot" class="status-dot"></span>
+                      <span id="catalog-status-text" class="xs-text"></span>
+                      <bdi id="catalog-status-url" class="path xs-text" dir="ltr"></bdi>
+                    </div>
+                    <div id="upload-result" class="notice ok sm-text upload-result" hidden></div>
+                    <p id="upload-blocked" class="notice warn xs-text" hidden></p>
+                  </div>
+
+                  <!-- Direct Install & ZIP Export -->
                   <div id="direct-install-box" class="direct-install-box">
                     <div class="install-box-head">
-                      <h3 data-ar="التثبيت المباشر على اللعبة" data-en="Direct Game Install"></h3>
+                      <h3 data-ar="التثبيت المباشر والحفظ" data-en="Direct Install &amp; Export"></h3>
                       <span id="pub-inst-badge" class="pill"></span>
                     </div>
                     <p id="pub-inst-meta" class="quiet xs-text"></p>
                     <div id="pub-inst-result" class="notice sm-text" hidden></div>
                     <div class="install-box-actions">
-                      <button type="button" id="install-direct-pack" class="btn ok-btn full" data-idle data-ar="تثبيت الترجمة مباشرة على اللعبة" data-en="Install directly to game"></button>
+                      <button type="button" id="install-direct-pack" class="btn ok-btn full" data-idle data-ar="تثبيت مباشر على اللعبة" data-en="Install directly to game"></button>
+                      <button type="button" id="save-pack" class="btn full" data-ar="حفظ كملف ZIP…" data-en="Save as ZIP…"></button>
                       <button type="button" id="restore-direct-pack" class="btn full" data-idle data-ar="استعادة الملفات الأصلية" data-en="Restore original files"></button>
                       <button type="button" id="reset-install-record" class="btn danger sm full" data-idle hidden data-ar="إعادة ضبط سجل التثبيت…" data-en="Reset install record…"></button>
                     </div>
                   </div>
 
-                  <details id="upload" class="upload-box">
-                    <summary data-ar="رفع إلى قاعدة بيانات الترجمات" data-en="Upload to Translation Catalog"></summary>
+                  <details id="catalog-advanced" class="upload-box">
+                    <summary data-ar="إعدادات الخادم المتقدمة" data-en="Advanced server settings"></summary>
                     <div class="upload-fields">
                       <label class="field"><span data-ar="عنوان الخادم" data-en="Catalog URL"></span><input id="catalog-url" dir="ltr" spellcheck="false"></label>
                       <label class="field"><span data-ar="رمز النشر" data-en="Publish token"></span><input id="catalog-token" type="password" dir="ltr" autocomplete="off"><small id="token-note"></small></label>
-                      <button type="button" id="upload-pack" class="btn full" data-ar="رفع الحزمة" data-en="Upload pack"></button>
-                      <span id="upload-blocked" class="quiet xs-text"></span>
                     </div>
                   </details>
                 </div>
@@ -941,11 +951,23 @@
       <h2 id="ap-title" data-ar="جسر الوكلاء الخارجيين (Agent Pack)" data-en="External AI Agent Pack Bridge"></h2>
       <button type="button" class="btn ghost xs" data-close-modal="modal-agent-pack">×</button>
     </div>
-    <p class="quiet sm-text" data-ar="صدّر ملفات مقسّمة مع القاموس واللهجات لتترجمها بـ Claude Code أو Gemini CLI أو Antigravity خلال دقائق، ثم أعد استيرادها لفحص الجودة والتجميع." data-en="Export sharded TSV packs with glossary &amp; dialects to translate via Claude Code, Gemini CLI, or Antigravity in minutes, then import back for full QA."></p>
+    <p class="quiet sm-text" data-ar="صدّر حزمة مستقلة تحتوي على النصوص واللهجات والتعليمات وفاحص الجودة لتترجمها بـ Codex أو Claude Code أو Antigravity بدون إعدادات إضافية، ثم أعد استيرادها لفحص الجودة والتجميع." data-en="Export a self-contained pack with text, dialects, instructions, and validator to translate via Codex, Claude Code, or Antigravity with zero setup, then import back for full QA."></p>
     <div class="two-col">
       <div class="card inner-card">
         <h3 data-ar="1. تصدير حزمة للوكيل" data-en="1. Export Agent Pack"></h3>
+        <label class="field">
+          <span data-ar="نطاق السطور" data-en="Export scope"></span>
+          <select id="ap-scope">
+            <option value="untranslated" data-ar="غير المترجمة" data-en="Untranslated"></option>
+            <option value="review" data-ar="تحتاج مراجعة (للإصلاح)" data-en="Needs Review (repair)"></option>
+            <option value="all" data-ar="كل السطور المحددة" data-en="All selected"></option>
+          </select>
+        </label>
         <label class="field"><span data-ar="عدد السطور في كل ملف (Shard)" data-en="Lines per shard"></span><input id="ap-shard-lines" type="number" min="20" max="1000" value="200" dir="ltr"></label>
+        <label class="check-row">
+          <input type="checkbox" id="ap-all-dialects" checked>
+          <span><b data-ar="تضمين مكتبة اللهجات الـ 12 كاملة للوكيل" data-en="Include all 12 built-in dialects for agent casting"></b></span>
+        </label>
         <div class="field">
           <span data-ar="مجلد التصدير (اختياري)" data-en="Output folder (optional)"></span>
           <div class="inline-row">

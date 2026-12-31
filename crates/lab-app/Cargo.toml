@@ -3,6 +3,15 @@ name = "game-translation-lab"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+default-run = "game-translation-lab"
+
+[[bin]]
+name = "game-translation-lab"
+path = "src/main.rs"
+
+[[bin]]
+name = "gtl-agent-bridge"
+path = "src/bin/gtl_agent_bridge.rs"
 
 [build-dependencies]
 tauri-build = "2"

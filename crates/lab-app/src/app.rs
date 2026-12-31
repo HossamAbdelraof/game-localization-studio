@@ -14,7 +14,7 @@ use base64::Engine as _;
 use game_translation_agent::{
     CATEGORIES, Character, Classifier, Control, Event, Job, Knowledge, Line, Model, RunClients,
     Status, Worker,
-    agent_pack::{self, AgentPackExport, ImportedLine},
+    agent_pack::{self, AgentPackCasting, AgentPackExport, AgentPackOptions, ImportedLine},
     cloud_batch::{self, CloudBatchState},
     explain, resolve_character_avatar_url, resolve_wikipedia_avatar_url,
 };
@@ -54,6 +54,21 @@ const DEFAULT_CATALOG: &str = match option_env!("CATALOG_URL") {
     Some(url) if !url.is_empty() => url,
     _ => "https://game-localization-studio.vercel.app",
 };
+/// Optional build-time default publish token (e.g. set via `CATALOG_PUBLISH_TOKEN`).
+const DEFAULT_PUBLISH_TOKEN: Option<&str> = match option_env!("CATALOG_PUBLISH_TOKEN") {
+    Some(tok) if !tok.is_empty() => Some(tok),
+    _ => None,
+};
+const LEGACY_LOCAL_CATALOG: &str = "http://127.0.0.1:3000";
+
+fn resolve_catalog_url(url: &str) -> String {
+    let trimmed = url.trim().trim_end_matches('/');
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case(LEGACY_LOCAL_CATALOG) {
+        DEFAULT_CATALOG.to_owned()
+    } else {
+        trimmed.to_owned()
+    }
+}
 
 pub type Shared = Arc<Mutex<Lab>>;
 
@@ -177,9 +192,7 @@ impl Preferences {
         if self.ui_lang != "en" && self.ui_lang != "ar" {
             self.ui_lang = "ar".into();
         }
-        if self.catalog_url.trim().is_empty() {
-            self.catalog_url = DEFAULT_CATALOG.into();
-        }
+        self.catalog_url = resolve_catalog_url(&self.catalog_url);
         if !self.providers.iter().any(|p| p.id == self.roles.translator.provider_id) {
             self.roles.translator.provider_id =
                 self.providers.first().map(|p| p.id.clone()).unwrap_or_default();
@@ -387,6 +400,9 @@ pub struct AgentPackImportSummary {
     pub needs_review: usize,
     pub skipped: usize,
     pub warnings: Vec<String>,
+    pub characters_updated: usize,
+    pub glossary_updated: bool,
+    pub casting_updated: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -997,8 +1013,13 @@ impl Lab {
         {
             match serde_json::from_value::<Preferences>(value) {
                 Ok(mut prefs) => {
+                    let loaded_catalog = prefs.catalog_url.clone();
                     prefs.sanitize();
+                    let migrated_catalog = loaded_catalog != prefs.catalog_url;
                     self.prefs = prefs;
+                    if migrated_catalog {
+                        let _ = self.save_settings();
+                    }
                 }
                 Err(err) => {
                     let bak = path.with_extension("json.bak");
@@ -1212,8 +1233,12 @@ impl Lab {
         }
     }
 
+    fn effective_catalog_url(&self) -> String {
+        resolve_catalog_url(&self.prefs.catalog_url)
+    }
+
     fn catalog_account(&self) -> String {
-        format!("catalog {}", self.prefs.catalog_url.trim().trim_end_matches('/'))
+        format!("catalog {}", self.effective_catalog_url())
     }
 
     /// Builds a v2 [`Client`] for `provider_id`, loading all enabled keys from the
@@ -1483,6 +1508,135 @@ impl Lab {
             accents: self.accents.clone(),
             assignments: self.accent_assignments.clone(),
             workers: self.prefs.workers,
+        }
+    }
+
+    fn apply_agent_pack_metadata(
+        &mut self,
+        characters: &[Character],
+        glossary: Option<&str>,
+        casting: Option<&AgentPackCasting>,
+    ) {
+        let mut changed = false;
+        if !characters.is_empty() {
+            let canon = |s: &str| -> String {
+                s.chars()
+                    .filter(|c| c.is_alphanumeric())
+                    .flat_map(char::to_lowercase)
+                    .collect()
+            };
+            for inc in characters {
+                if inc.name.trim().is_empty() {
+                    continue;
+                }
+                let inc_canon = canon(&inc.name);
+                if let Some(cur) = self
+                    .knowledge
+                    .characters
+                    .iter_mut()
+                    .find(|c| canon(&c.name) == inc_canon)
+                {
+                    let locked = cur.confirmed;
+                    let fill_str = |dst: &mut String, src: &str, locked: bool, ch: &mut bool| {
+                        let s = src.trim();
+                        if !s.is_empty() && dst != s && (!locked || dst.trim().is_empty()) {
+                            *dst = s.to_owned();
+                            *ch = true;
+                        }
+                    };
+                    fill_str(&mut cur.arabic_name, &inc.arabic_name, locked, &mut changed);
+                    fill_str(&mut cur.role, &inc.role, locked, &mut changed);
+                    fill_str(&mut cur.bio, &inc.bio, locked, &mut changed);
+                    fill_str(&mut cur.place, &inc.place, locked, &mut changed);
+                    fill_str(&mut cur.accent, &inc.accent, locked, &mut changed);
+                    if inc.gender != game_translation_lab_core::Gender::Unknown
+                        && cur.gender != inc.gender
+                        && (!locked || cur.gender == game_translation_lab_core::Gender::Unknown)
+                    {
+                        cur.gender = inc.gender.clone();
+                        changed = true;
+                    }
+                    if !inc.groups.is_empty()
+                        && (!locked || cur.groups.is_empty())
+                        && cur.groups != inc.groups
+                    {
+                        cur.groups = inc.groups.clone();
+                        changed = true;
+                    }
+                    for alias in &inc.aliases {
+                        let a = alias.trim();
+                        if !a.is_empty() && !cur.aliases.iter().any(|x| x.eq_ignore_ascii_case(a)) {
+                            cur.aliases.push(a.to_owned());
+                            changed = true;
+                        }
+                    }
+                } else {
+                    let mut added = inc.clone();
+                    if added.source.trim().is_empty() {
+                        added.source = "agent".into();
+                    }
+                    self.knowledge.characters.push(added);
+                    changed = true;
+                }
+            }
+        }
+        if let Some(gl) = glossary.filter(|s| !s.trim().is_empty()) {
+            if self.knowledge.glossary != gl {
+                self.knowledge.glossary = gl.to_owned();
+                changed = true;
+            }
+        }
+        if let Some(c) = casting {
+            if let Some(def_id) = c
+                .default_accent_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                if self.accents.iter().any(|a| a.id == def_id) {
+                    self.accent_assignments.default_accent_id = Some(def_id.to_owned());
+                    changed = true;
+                }
+            }
+            for (k, v) in &c.group_accents {
+                let (k, v) = (k.trim(), v.trim());
+                if !k.is_empty() && !v.is_empty() && self.accents.iter().any(|a| a.id == v) {
+                    self.accent_assignments
+                        .group_accent_ids
+                        .insert(k.to_owned(), v.to_owned());
+                    self.knowledge.group_accents.insert(k.to_owned(), v.to_owned());
+                    changed = true;
+                }
+            }
+            for (k, v) in &c.place_accents {
+                let (k, v) = (k.trim(), v.trim());
+                if !k.is_empty() && !v.is_empty() && self.accents.iter().any(|a| a.id == v) {
+                    self.accent_assignments
+                        .place_accent_ids
+                        .insert(k.to_owned(), v.to_owned());
+                    self.knowledge.place_accents.insert(k.to_owned(), v.to_owned());
+                    changed = true;
+                }
+            }
+            let valid_prio: Vec<String> = c
+                .priority
+                .iter()
+                .filter(|s| matches!(s.as_str(), "character" | "group" | "place"))
+                .cloned()
+                .collect();
+            if !valid_prio.is_empty() {
+                self.accent_assignments.priority = valid_prio;
+                changed = true;
+            }
+            if let Some(notes) = c.notes.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                if self.knowledge.notes.trim().is_empty() {
+                    self.knowledge.notes = notes.to_owned();
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.mark_dirty();
         }
     }
 
@@ -1866,7 +2020,10 @@ impl Lab {
                     .map(|(total, selected)| json!({"id": id, "total": total, "selected": selected}))
             })
             .collect();
-        let catalog_token_saved = matches!(load_api_key(&self.catalog_account()), Ok(Some(_)));
+        let catalog_token_saved = matches!(
+            load_api_key(&self.catalog_account()),
+            Ok(Some(ref tok)) if !tok.trim().is_empty()
+        ) || DEFAULT_PUBLISH_TOKEN.is_some();
         let accents_payload = self.accents_payload();
         json!({
             "prefs": self.prefs,
@@ -2459,14 +2616,26 @@ async fn export_agent_pack(
     lab: State<'_, Shared>,
     out_dir: Option<String>,
     shard_lines: Option<usize>,
+    scope: Option<String>,
+    include_all_dialects: Option<bool>,
 ) -> Result<AgentPackExport, String> {
-    let (job, target_dir, shard_size) = {
+    let (job, target_dir, opts) = {
         let mut lab = lock(&lab);
         lab.idle()?;
         lab.load_accents();
-        let todo = lab.todo(false);
+        let todo = match scope.as_deref().unwrap_or("untranslated") {
+            "review" => lab.todo(true),
+            "all" => lab
+                .entries
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| e.selected)
+                .map(|(i, _)| i)
+                .collect(),
+            _ => lab.todo(false),
+        };
         if todo.is_empty() {
-            return Err("no untranslated selected lines are waiting for export".into());
+            return Err("no selected lines match the chosen export scope".into());
         }
         let dir = out_dir
             .filter(|s| !s.trim().is_empty())
@@ -2475,9 +2644,13 @@ async fn export_agent_pack(
         if dir.parent().is_some_and(|p| p.exists()) {
             lab.check_output(&dir.join("manifest.json"))?;
         }
-        (lab.offline_job(todo), dir, shard_lines.unwrap_or(200))
+        let opts = AgentPackOptions {
+            shard_lines: shard_lines.unwrap_or(200),
+            include_all_dialects: include_all_dialects.unwrap_or(true),
+        };
+        (lab.offline_job(todo), dir, opts)
     };
-    off_thread(move || agent_pack::export_agent_pack(&job, &target_dir, shard_size)).await
+    off_thread(move || agent_pack::export_agent_pack_with_options(&job, &target_dir, &opts)).await
 }
 
 #[tauri::command]
@@ -2497,6 +2670,11 @@ async fn import_agent_pack(
     {
         let mut lab = lock(&lab);
         lab.idle()?;
+        lab.apply_agent_pack_metadata(
+            &imported.characters,
+            imported.glossary.as_deref(),
+            imported.casting.as_ref(),
+        );
         lab.apply_imported_lines(&imported.entries);
     }
     save_non_blocking(&lab)?;
@@ -2506,6 +2684,9 @@ async fn import_agent_pack(
         needs_review: imported.needs_review,
         skipped: imported.skipped,
         warnings: imported.warnings,
+        characters_updated: imported.characters_updated,
+        glossary_updated: imported.glossary_updated,
+        casting_updated: imported.casting_updated,
     })
 }
 
@@ -3666,8 +3847,8 @@ fn set_tuning(lab: State<Shared>, patch: TuningPatch) -> Result<Value, String> {
     if let Some(online) = patch.online_wiki {
         lab.prefs.online_wiki = online;
     }
-    if let Some(cat) = patch.catalog_url.filter(|s| !s.trim().is_empty()) {
-        lab.prefs.catalog_url = cat.trim().to_owned();
+    if let Some(cat) = patch.catalog_url {
+        lab.prefs.catalog_url = resolve_catalog_url(&cat);
     }
     let target_provider_id = patch
         .provider_id
@@ -3935,20 +4116,33 @@ async fn upload_pack(
     from_files: bool,
     token: String,
 ) -> Result<PackSummary, String> {
-    let (client, account) = {
+    let (client, account, persist_token) = {
         let lab = lock(&lab);
-        let account = lab.catalog_account();
-        let token = if token.trim().is_empty() {
-            load_api_key(&account)?
+        let catalog_url = lab.effective_catalog_url();
+        let account = format!("catalog {catalog_url}");
+        let explicit = token.trim();
+        let (resolved_token, should_persist) = if !explicit.is_empty() {
+            (Some(explicit.to_owned()), true)
         } else {
-            Some(token.trim().to_owned())
+            match load_api_key(&account) {
+                Ok(Some(tok)) if !tok.trim().is_empty() => (Some(tok), false),
+                Ok(_) => (DEFAULT_PUBLISH_TOKEN.map(str::to_owned), false),
+                Err(err) => {
+                    if let Some(default_tok) = DEFAULT_PUBLISH_TOKEN {
+                        (Some(default_tok.to_owned()), false)
+                    } else {
+                        return Err(err);
+                    }
+                }
+            }
         };
         (
             CatalogClient {
-                bearer_token: token,
-                ..CatalogClient::new(&lab.prefs.catalog_url)
+                bearer_token: resolved_token,
+                ..CatalogClient::new(&catalog_url)
             },
             account,
+            should_persist,
         )
     };
     let archive = build_archive(&lab, from_files).await?;
@@ -3957,7 +4151,9 @@ async fn upload_pack(
         |_| Ok(()),
         move |()| {
             let pack = client.publish(archive)?;
-            if let Some(tok) = client.bearer_token.as_deref().filter(|t| !t.trim().is_empty()) {
+            if persist_token
+                && let Some(tok) = client.bearer_token.as_deref().filter(|t| !t.trim().is_empty())
+            {
                 store_api_key(&account, tok)?;
             }
             Ok(pack)
@@ -4556,6 +4752,46 @@ mod tests {
         if option_env!("CATALOG_URL").filter(|u| !u.is_empty()).is_none() {
             assert_eq!(DEFAULT_CATALOG, "https://game-localization-studio.vercel.app");
         }
+    }
+
+    #[test]
+    fn legacy_local_catalog_url_migrates_to_default_catalog() {
+        assert_eq!(resolve_catalog_url(""), DEFAULT_CATALOG);
+        assert_eq!(resolve_catalog_url("   "), DEFAULT_CATALOG);
+        assert_eq!(resolve_catalog_url("http://127.0.0.1:3000"), DEFAULT_CATALOG);
+        assert_eq!(resolve_catalog_url("http://127.0.0.1:3000/"), DEFAULT_CATALOG);
+        assert_eq!(
+            resolve_catalog_url("https://custom.example.com/"),
+            "https://custom.example.com"
+        );
+
+        let mut prefs = Preferences {
+            catalog_url: "http://127.0.0.1:3000".into(),
+            ..Preferences::default()
+        };
+        prefs.sanitize();
+        assert_eq!(prefs.catalog_url, DEFAULT_CATALOG);
+
+        with_temp_data_dir("migrate-catalog-url", |data| {
+            let legacy_settings = json!({
+                "schema_version": SETTINGS_SCHEMA_VERSION,
+                "providers": default_providers(),
+                "catalog_url": "http://127.0.0.1:3000",
+            });
+            fs::write(
+                data.join("settings.json"),
+                serde_json::to_vec_pretty(&legacy_settings).unwrap(),
+            )
+            .unwrap();
+
+            let mut lab = Lab::default();
+            lab.load_settings();
+            assert_eq!(lab.prefs.catalog_url, DEFAULT_CATALOG);
+
+            let saved: Value =
+                serde_json::from_slice(&fs::read(data.join("settings.json")).unwrap()).unwrap();
+            assert_eq!(saved["catalog_url"].as_str(), Some(DEFAULT_CATALOG));
+        });
     }
 
     #[test]

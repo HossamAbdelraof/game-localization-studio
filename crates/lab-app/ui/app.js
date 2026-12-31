@@ -30,6 +30,7 @@ let nextAction = null;
 let dialectModalMode = "create"; // "create" | "duplicate"
 let installStatus = null;
 let lastInstallMsg = null; // { ok: bool, text: string }
+let lastUploadInfo = null; // { pack: PackSummary, liveUrl: string }
 let installStatusSeq = 0;
 
 const review = { filter: "all", speaker: "", page: 0, pages: 1, rows: [], total: 0, active: null };
@@ -673,10 +674,10 @@ function sync() {
   all("input, select", form).forEach((f) => {
     if (f.name && f.name !== "source") f.disabled = !idle;
   });
-  const token = view.catalog_token_saved || $("catalog-token").value.trim();
-  $("upload-blocked").textContent = token ? "" : t("أدخل رمز النشر أولاً.", "Enter publish token first.");
+  const hasToken = Boolean(view.catalog_token_saved || $("catalog-token").value.trim());
   $("save-pack").disabled = !idle || Boolean(blocked);
-  $("upload-pack").disabled = !idle || Boolean(blocked) || !token;
+  $("upload-pack").disabled = !idle || Boolean(blocked);
+  updateCatalogStatus(hasToken);
 
   // Direct install & restore buttons sync
   const hasGameDir = Boolean(installStatus?.has_game_folder && view.title && !view.file_mode);
@@ -2047,9 +2048,66 @@ function renderPublish() {
 
   fill($("catalog-url"), view.prefs.catalog_url);
   $("token-note").textContent = view.catalog_token_saved
-    ? t("يوجد رمز محفوظ؛ اتركه فارغاً لاستخدامه.", "A publish token is saved; leave blank to reuse.")
-    : "";
+    ? t("يوجد رمز نشر مهيّأ؛ اتركه فارغاً لاستخدامه.", "A publish token is configured; leave blank to reuse.")
+    : t("أدخل رمز النشر مرة واحدة ليُحفظ للرفع بضغطة واحدة.", "Enter your publish token once to save it for 1-click uploads.");
+  updateCatalogStatus(Boolean(view.catalog_token_saved || $("catalog-token").value.trim()));
+  renderUploadResult();
   renderInstallStatus();
+}
+
+function effectiveCatalogUrl() {
+  const raw = (view?.prefs?.catalog_url || "").trim().replace(/\/+$/, "");
+  if (!raw || raw.toLowerCase() === "http://127.0.0.1:3000") {
+    return "https://game-localization-studio.vercel.app";
+  }
+  return raw;
+}
+
+function updateCatalogStatus(hasToken) {
+  const urlNode = $("catalog-status-url");
+  const textNode = $("catalog-status-text");
+  const dotNode = $("catalog-status-dot");
+  if (!urlNode || !textNode || !dotNode) return;
+  urlNode.textContent = effectiveCatalogUrl();
+  dotNode.className = `status-dot ${hasToken ? "on" : "warn"}`;
+  textNode.textContent = hasToken
+    ? t("جاهز للرفع بضغطة واحدة", "Ready for 1-click upload")
+    : t("يلزم رمز النشر (اضغط للتهيئة)", "Publish token needed (click to set)");
+  if (hasToken && $("upload-blocked")) {
+    $("upload-blocked").hidden = true;
+    $("upload-blocked").textContent = "";
+  }
+}
+
+function renderUploadResult() {
+  const box = $("upload-result");
+  if (!box) return;
+  if (!lastUploadInfo) {
+    box.hidden = true;
+    box.replaceChildren();
+    return;
+  }
+  const { pack, liveUrl } = lastUploadInfo;
+  box.replaceChildren(
+    h("strong", {
+      textContent: t(
+        `تم النشر ✓ — الإصدار v${pack.latest_version} (${iso(pack.title)})`,
+        `Published ✓ — v${pack.latest_version} (${pack.title})`,
+      ),
+    }),
+    h("div", { className: "upload-result-url" },
+      ltr(liveUrl, "path"),
+      btn(t("نسخ الرابط", "Copy link"), async () => {
+        try {
+          await navigator.clipboard.writeText(liveUrl);
+          say(t("نُسخ رابط المكتبة.", "Library link copied."));
+        } catch {
+          say(t("تعذر النسخ إلى الحافظة.", "Clipboard copy unavailable."));
+        }
+      }, { className: "btn xs" }),
+    ),
+  );
+  box.hidden = false;
 }
 
 async function refreshInstallStatus() {
@@ -2227,6 +2285,7 @@ function resetProject() {
   castTab = "cast";
   installStatus = null;
   lastInstallMsg = null;
+  lastUploadInfo = null;
   activateRow(null);
   Object.assign(review, { filter: "all", speaker: "", page: 0, pages: 1, rows: [], total: 0 });
   $("lines").replaceChildren();
@@ -2633,15 +2692,23 @@ function connect() {
   on("ap-export-btn", "click", async () => {
     const shardLines = clamp($("ap-shard-lines").value, 20, 1000);
     const outDir = $("ap-out-dir").value.trim() || null;
+    const scope = $("ap-scope")?.value || "untranslated";
+    const includeAllDialects = $("ap-all-dialects")?.checked ?? true;
     await run(t("جارٍ تصدير حزمة الوكيل…", "Exporting Agent Pack…"), t("تعذر تصدير حزمة الوكيل", "Agent Pack export failed"), async () => {
-      const res = await invoke("export_agent_pack", { outDir, shardLines });
+      const res = await invoke("export_agent_pack", { outDir, shardLines, scope, includeAllDialects });
       const box = $("ap-export-result");
       box.replaceChildren(
         h("strong", { textContent: t(`تم التصدير: ${number(res.shard_count)} ملفات (${count(res.total_lines, "line")})`, `Exported ${number(res.shard_count)} shards (${count(res.total_lines, "line")})`) }),
+        h("small", { className: "quiet", textContent: t("يتضمن INSTRUCTIONS.md وvalidate_pack.py ومكتبة اللهجات وcasting.json.", "Includes INSTRUCTIONS.md, validate_pack.py, dialect library, and casting.json.") }),
         ltr(res.out_dir, "path"),
-        btn(t("نسخ مسار المجلد", "Copy folder path"), async () => {
-          try { await navigator.clipboard.writeText(res.out_dir); say(t("نُسخ المسار.", "Path copied.")); } catch {}
-        }, { className: "btn xs" }),
+        h("div", { className: "btn-group" },
+          btn(t("نسخ الأمر للوكيل (Codex / Claude / Antigravity)", "Copy Agent Prompt"), async () => {
+            try { await navigator.clipboard.writeText(res.agent_prompt || res.out_dir); say(t("نُسخ الأمر الجاهز للوكيل.", "Agent prompt copied.")); } catch {}
+          }, { className: "btn primary xs" }),
+          btn(t("نسخ مسار المجلد", "Copy folder path"), async () => {
+            try { await navigator.clipboard.writeText(res.out_dir); say(t("نُسخ المسار.", "Path copied.")); } catch {}
+          }, { className: "btn xs" }),
+        ),
       );
       box.hidden = false;
     });
@@ -2656,10 +2723,15 @@ function connect() {
     if (!packPath) return;
     await run(t("جارٍ استيراد وفحص نتائج الوكيل…", "Importing & validating Agent Pack…"), t("تعذر الاستيراد", "Agent Pack import failed"), async () => {
       const res = await invoke("import_agent_pack", { packPath });
+      const metaParts = [];
+      if (res.characters_updated > 0) metaParts.push(t(`${number(res.characters_updated)} شخصية`, `${number(res.characters_updated)} character(s)`));
+      if (res.glossary_updated) metaParts.push(t("قاموس المصطلحات", "glossary"));
+      if (res.casting_updated) metaParts.push(t("توزيع اللهجات", "dialect casting"));
       const box = $("ap-import-result");
       box.replaceChildren(
         h("strong", { textContent: t(`تم الاستيراد: ${number(res.imported)} سطر`, `Imported ${number(res.imported)} lines`) }),
         h("p", { textContent: t(`معتمد: ${number(res.passed)} · للمراجعة: ${number(res.needs_review)} · متخطى: ${number(res.skipped)}`, `Passed: ${number(res.passed)} · Review: ${number(res.needs_review)} · Skipped: ${number(res.skipped)}`) }),
+        ...(metaParts.length ? [h("small", { className: "quiet", textContent: t(`تحديثات الوكيل: ${metaParts.join(" · ")}`, `Agent metadata merged: ${metaParts.join(" · ")}`) })] : []),
         ...(res.warnings || []).slice(0, 5).map((w) => h("small", { className: "quiet", textContent: `• ${w}` })),
       );
       box.hidden = false;
@@ -2944,12 +3016,40 @@ function connect() {
   on("install-direct-pack", "click", () => installDirectToGame($("pack-form").elements.source.value === "files"));
   on("restore-direct-pack", "click", restoreDirectOriginals);
   on("reset-install-record", "click", resetInstallRecord);
-  on("upload-pack", "click", () => run(t("جارٍ رفع الحزمة…", "Uploading pack…"), t("تعذر رفع الحزمة", "Upload failed"), async () => {
-    await savePackSettings();
-    const pack = await invoke("upload_pack", { fromFiles: $("pack-form").elements.source.value === "files", token: $("catalog-token").value });
-    $("catalog-token").value = "";
-    say(t(`رُفعت النسخة ${pack.latest_version} من ${iso(pack.title)} ✓`, `Uploaded v${pack.latest_version} of ${pack.title} ✓`));
-  }));
+  on("upload-pack", "click", () => {
+    const inputToken = $("catalog-token").value.trim();
+    if (!view.catalog_token_saved && !inputToken) {
+      const adv = $("catalog-advanced");
+      adv.open = true;
+      $("upload-blocked").textContent = t(
+        "أدخل رمز النشر في إعدادات الخادم المتقدمة ثم اضغط «رفع إلى المنصة».",
+        "Enter your publish token in Advanced server settings, then click Publish to Platform.",
+      );
+      $("upload-blocked").hidden = false;
+      $("catalog-token").focus();
+      $("catalog-token").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return;
+    }
+    $("upload-blocked").hidden = true;
+    run(t("جارٍ رفع الحزمة إلى المنصة…", "Publishing pack to platform…"), t("تعذر رفع الحزمة", "Upload failed"), async () => {
+      await savePackSettings();
+      const pack = await invoke("upload_pack", {
+        fromFiles: $("pack-form").elements.source.value === "files",
+        token: $("catalog-token").value,
+      });
+      $("catalog-token").value = "";
+      const liveUrl = `${effectiveCatalogUrl()}/library/${encodeURIComponent(pack.pack_id)}`;
+      lastUploadInfo = { pack, liveUrl };
+      renderUploadResult();
+      say(
+        t(
+          `رُفعت النسخة v${pack.latest_version} من ${iso(pack.title)} على المنصة ✓`,
+          `Published v${pack.latest_version} of ${pack.title} to platform ✓`,
+        ),
+        liveUrl,
+      );
+    });
+  });
   on("catalog-url", "change", (e) => change("set_tuning", { patch: { catalog_url: e.target.value.trim() } }));
   on("catalog-token", "input", sync);
 

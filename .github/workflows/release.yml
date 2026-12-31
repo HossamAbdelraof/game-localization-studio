@@ -21,6 +21,7 @@ jobs:
       - name: Build
         env:
           CATALOG_URL: ${{ vars.CATALOG_URL }}
+          CATALOG_PUBLISH_TOKEN: ${{ secrets.CATALOG_PUBLISH_TOKEN }}
         run: cargo build --release --locked -p game-translation-lab -p game-language-installer
       - name: Package
         shell: pwsh
