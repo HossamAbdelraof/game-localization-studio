@@ -567,7 +567,7 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
         highlights: [
           "استخراج نصوص آمن للقراءة فقط دون تعديل مجلد اللعبة",
           "اكتشاف الشخصيات واللور + 12 لهجة عربية قابلة للتخصيص",
-          "أوضاع Turbo وCloud Batch وربط الوكلاء الخارجيين (TSV)",
+          "مساران بعد اختيار اللعبة: حزمة مستقلة لـ Codex / Claude / Antigravity أو الوكيل الداخلي",
           "تصدير ZIP أو النشر بضغطة واحدة إلى مكتبة الترجمات",
         ],
       },
@@ -895,7 +895,7 @@ export const DICTIONARY: Record<Lang, Dictionary> = {
         highlights: [
           "Read-only text extraction that never modifies the source game folder",
           "Auto cast & wiki discovery + 12 editable Arabic dialect presets",
-          "Turbo workers, Cloud Batch API & external agent TSV pack bridge",
+          "Two paths after picking a game: self-contained Codex / Claude / Antigravity pack or In-Studio Agent",
           "Export ZIP archives or publish directly to the catalog in 1 click",
         ],
       },

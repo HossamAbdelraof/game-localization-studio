@@ -68,4 +68,4 @@ cargo test --workspace
 
 `app.py` و`core/` و`adapters/` و`web/` هي النسخة التجريبية الأولى، وتبقى مرجعاً لما لم يُنقل بعد. تعمل بالأمر `python app.py` على `http://127.0.0.1:8765`.
 
-اقرأ أيضاً: [المعمارية](docs/ARCHITECTURE.md)، [صيغة الحزمة](docs/translation-pack.md)، [قواعد المشروع](AGENTS.md).
+اقرأ أيضاً: [دليل المستخدم المصوّر](docs/USER_MANUAL.md)، [المعمارية](docs/ARCHITECTURE.md)، [صيغة الحزمة](docs/translation-pack.md)، [قواعد المشروع](AGENTS.md).

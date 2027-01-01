@@ -1,5 +1,6 @@
 workspaces/
 target/
+dist/
 __pycache__/
 *.pyc
 *.pyo

@@ -1,33 +1,56 @@
 ---
 name: game-translation-lab
-description: Translate game text with source-key fidelity, character-specific Arabic dialect/accent, validation, and portable pack export.
+description: Translate game text via self-contained Game Translation Lab Agent Packs (shards/*.tsv + dialects + characters + glossary + validator), consulting the user on dialects and preferences before translating.
 ---
 
-# Game Translation Lab agent workflow
+# Game Translation Lab — External Agent Workflow
 
-Use this workflow when translating or reviewing game strings for export to Game Translation Lab.
+Any coding agent (Codex, Claude Code, Antigravity, Gemini CLI) can translate games using Studio's self-contained **Agent Pack** without installing global skills. Every exported pack already includes `INSTRUCTIONS.md`, `AGENT_PROMPT.txt`, `casting.json`, `dialects/*.json`, `characters.json`, `glossary.json`, `manifest.json`, `shards/*.tsv`, and `validate_pack.py`.
 
-## 1. Inspect the project
+## Two Entry Modes
 
-Read its manifest, source entries, glossary, and character profiles. Confirm the source and target locale, game/build, requested coverage, name policy, and whether the game requires shaped Arabic or logical Unicode Arabic. Do not assume that all sheets or lines belong to the same speaker.
+- **Mode A — Exported Agent Pack folder:** The user gives you a pack folder exported by **Game Translation Lab** (`Agent Pack`). Start directly at step 1 below.
+- **Mode B — Raw game folder or text file:** The user gives you a game/file path. Extract it to a temporary pack folder first using the headless Studio bridge:
+  ```powershell
+  gtl-agent-bridge export --input "<game_dir_or_file>" --out "<temp_pack_dir>" --title "<Game Name>"
+  ```
+  Then follow the same steps below, and validate/import back with:
+  ```powershell
+  gtl-agent-bridge import --input "<game_dir_or_file>" --pack "<temp_pack_dir>" --out-json "<merged_output>"
+  ```
 
-## 2. Preserve the source contract
+## Workflow
 
-- Keep every source key unchanged and preserve ordering when the format uses ordering.
-- Preserve placeholders (`{0}`, `%s`), tags, markup, escape sequences, and intentional newlines exactly.
-- Do not invent content for missing context. Record an ambiguity for review.
-- Keep a glossary term consistent. Preserve proper-name policy from the project.
+### 1. Inspect the Pack
+Read `manifest.json`, `INSTRUCTIONS.md`, `casting.json`, `characters.json`, `glossary.json`, `dialects/*.json`, and representative sample rows across `shards/*.tsv` to identify the protagonist (and gender), speaking NPCs, factions/groups, regions, key lore terms, and UI/item vs dialogue categories.
 
-## 3. Apply character voice
+### 2. Consult the User BEFORE Translating (Mandatory)
+Present a concise summary to the user and ask for their approval/preferences before editing `shards/*.tsv`:
+- **Proposed dialect casting:** Suggest dialects from `dialects/*.json` (all 12 built-in Studio dialects) for the protagonist, each main character, and each faction/group/region (e.g., `modern_standard` for items/UI, `direct_arabic` for stoic warriors, `egyptian_warm` for elders, `alexandrian` for sailors, etc.).
+- **Proper-names policy:** Keep titles/keys (`_NAME`, `_TITLE`, `_LOC`, `NAME_*`, `INV_NAME_*`) in English and transliterate names phonetically inside Arabic sentences, translate everything, or keep English inline.
+- **Tone & style preferences:** Any specific dialect tweaks, humor/formality level, or special terminology.
+- **Rollout:** Smoke test on 1 shard first, or translate all shards in parallel.
 
-Resolve a line's speaker ID against `characters` in the project metadata. Use the profile's `accent`, `register`, `personality`, preferred terms, and avoid list. A line's `scene_accent_override` takes precedence over the character default for that line only. If speaker identity is uncertain, use the project-wide style and mark the line for review instead of assigning a dialect by guess.
+Wait for the user's choices, then save the approved casting/names/terms to `characters.json`, `glossary.json`, and `casting.json`.
 
-`accent` describes written dialect/register (for example Egyptian, Alexandrian, Levantine, or Modern Standard Arabic). It is not an audio voice or voice-cloning instruction. Keep the character's vocabulary and emotional intent consistent without flattening every speaker into one dialect.
+### 3. Translate Shards Cleanly (Parallel When Large)
+- Edit **ONLY column 7 (`translation`)** in `shards/*.tsv`. Never modify columns 1–6 (`id`, `key`, `speaker`, `dialect`, `context`, `source`) or the header.
+- Keep every row on **one physical line** (encode `\n`, `\r`, `\t`, `\\`).
+- Preserve every placeholder, markup tag, escape code, `CC:` / `NO_CC:` prefix, and `- ` speaker line with exact multiplicity.
+- For `<hpage>` conversations, switch to the protagonist's voice and gender after `<hpage>`.
+- Write natural Arabic in **logical UTF-8** (no tashkeel/diacritics, no pre-shaped Presentation Forms-B).
+- Follow each speaker's dialect strictly without leaking formal MSA or other dialects.
+- When translating multiple shards, you can fan out `shards/*.tsv` in parallel across subagents.
 
-## 4. Validate before export
+### 4. Validate & Repair Loop
+Run the bundled validator from inside the pack folder:
+```bash
+python validate_pack.py .
+```
+Fix every flagged row in up to 3 repair passes until it reports **`PASS`** with `0` failed rows and `0` metadata errors.
 
-Check key equality, duplicate keys, empty translations, placeholders/tags, Unicode validity, and Arabic rendering policy. Keep translations in logical Unicode unless the target engine explicitly requires presentation-form shaping. Do not silently shape/reverse the source export; store any engine-specific transformed output as a derived install artifact.
+### 5. Handback Summary
+Report: total translated/passed/skipped counts, dialect breakdown, updated metadata files (`characters.json`, `glossary.json`, `casting.json`), and the exact pack folder path ready for Studio's **Import Agent Pack** button.
 
-## 5. Export
-
-Produce the portable ZIP layout and `manifest.json` defined in [translation-pack.md](../../docs/translation-pack.md). Include translated text files, glossary, character profiles, locale/dialect, game/build target, schema version, and checksums. Exclude original game binaries, extracted source assets, and any file copied from the user's installation. Return the archive path and a short summary of translated/review-needed counts.
+## Portable ZIP Pack Exports
+For packaging completed translations into a distributable ZIP pack for the Language Installer or catalog API, follow [translation-pack.md](../../docs/translation-pack.md). Exclude original game binaries, extracted source assets, and executables.

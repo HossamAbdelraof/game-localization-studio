@@ -14,7 +14,7 @@ use base64::Engine as _;
 use game_translation_agent::{
     CATEGORIES, Character, Classifier, Control, Event, Job, Knowledge, Line, Model, RunClients,
     Status, Worker,
-    agent_pack::{self, AgentPackCasting, AgentPackExport, AgentPackOptions, ImportedLine},
+    agent_pack::{self, AgentPackCasting, AgentPackOptions, ImportedLine},
     cloud_batch::{self, CloudBatchState},
     explain, resolve_character_avatar_url, resolve_wikipedia_avatar_url,
 };
@@ -394,7 +394,42 @@ pub struct AccentsPayload {
 // ---------- Agent Pack & Cloud Batch IPC DTOs ----------
 
 #[derive(Clone, Debug, Serialize)]
+pub struct AgentPackCategoryCount {
+    pub id: String,
+    pub count: usize,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct AgentPackExportSummary {
+    pub out_dir: String,
+    pub shard_count: usize,
+    pub total_lines: usize,
+    pub file_count: usize,
+    pub dialects: Vec<String>,
+    pub available_dialects: Vec<String>,
+    pub categories: Vec<AgentPackCategoryCount>,
+    pub files: Vec<String>,
+    pub agent_prompt: String,
+    pub needs_casting: bool,
+    pub has_validator: bool,
+    pub has_instructions: bool,
+    pub instructions_path: String,
+    pub validator_path: String,
+    pub used_default_dir: bool,
+    pub scope: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct AgentPackIssueLine {
+    pub entry_index: usize,
+    pub key: String,
+    pub issues: Vec<String>,
+    pub translation: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct AgentPackImportSummary {
+    pub pack_path: String,
     pub imported: usize,
     pub passed: usize,
     pub needs_review: usize,
@@ -403,6 +438,36 @@ pub struct AgentPackImportSummary {
     pub characters_updated: usize,
     pub glossary_updated: bool,
     pub casting_updated: bool,
+    pub issue_counts: BTreeMap<String, usize>,
+    pub flagged_lines: Vec<AgentPackIssueLine>,
+    pub flagged_total: usize,
+    pub status: Value,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct AgentPackStatus {
+    pub default_dir: String,
+    pub pack_dir: String,
+    pub exists: bool,
+    pub shard_count: usize,
+    pub translated_lines: usize,
+    pub total_lines: usize,
+    pub total_export_files: usize,
+    pub needs_casting: bool,
+    pub game: Option<String>,
+    pub player_character: Option<String>,
+    pub player_gender: Option<String>,
+    pub player_dialect: Option<String>,
+    pub dialects: Vec<String>,
+    pub available_dialects: Vec<String>,
+    pub has_manifest: bool,
+    pub has_instructions: bool,
+    pub has_validator: bool,
+    pub has_casting: bool,
+    pub has_characters: bool,
+    pub has_glossary: bool,
+    pub agent_prompt: Option<String>,
+    pub modified_epoch_secs: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -2056,9 +2121,37 @@ impl Lab {
             "pack_files": self.pack_files,
             "originals_dir": self.originals_dir,
             "catalog_token_saved": catalog_token_saved,
+            "agent_pack_dir": self.default_agent_pack_dir(),
             "cloud_batch": self.cloud_batch.as_ref().map(CloudBatchView::from),
             "status": self.status(),
         })
+    }
+
+    fn default_agent_pack_dir(&self) -> PathBuf {
+        project::work_dir(&self.project_title).join("agent_pack")
+    }
+
+    /// Rejects output directories (even not-yet-created subfolders) located inside any game folder.
+    fn check_output_dir(&self, dir: &Path) -> Result<(), String> {
+        let Some(ancestor) = dir.ancestors().find(|p| p.exists()) else {
+            return Ok(());
+        };
+        let canon = ancestor
+            .canonicalize()
+            .map_err(|e| format!("invalid output folder: {e}"))?;
+        let open = Path::new(&self.game_dir);
+        let games = self
+            .games
+            .iter()
+            .map(|g| g.path.as_path())
+            .chain((!self.game_dir.is_empty()).then_some(open));
+        if games
+            .filter_map(|g| g.canonicalize().ok())
+            .any(|game| canon.starts_with(game))
+        {
+            return Err("this folder is inside a game folder".into());
+        }
+        Ok(())
     }
 
     fn active_game_root(&self) -> Option<PathBuf> {
@@ -2611,6 +2704,242 @@ async fn check_translations(lab: State<'_, Shared>) -> Result<(usize, usize), St
 
 // ---------- Option B: External AI Agent Pack Bridge ----------
 
+const MAX_IMPORT_FLAGGED_LINES: usize = 50;
+
+fn file_modified_epoch_secs(path: &Path) -> Option<u64> {
+    fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+}
+
+fn strip_windows_verbatim(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    raw.strip_prefix(r"\\?\")
+        .map(str::to_owned)
+        .unwrap_or_else(|| raw.into_owned())
+}
+
+fn open_path_in_explorer(raw_path: &str) -> Result<(), String> {
+    let trimmed = raw_path.trim();
+    if trimmed.is_empty() {
+        return Err("path is empty".into());
+    }
+    let path = PathBuf::from(trimmed);
+    if !path.exists() {
+        return Err(format!("path does not exist: {trimmed}"));
+    }
+    let target = path.canonicalize().unwrap_or(path.clone());
+    let display = strip_windows_verbatim(&target);
+    let mut cmd = std::process::Command::new("explorer");
+    if path.is_file() {
+        cmd.arg(format!("/select,{display}"));
+    } else {
+        cmd.arg(display);
+    }
+    cmd.spawn().map(drop).map_err(|e| e.to_string())
+}
+
+fn scan_agent_pack_dir(default_dir: &Path, pack_dir: &Path) -> AgentPackStatus {
+    let manifest_path = pack_dir.join("manifest.json");
+    let instructions_path = pack_dir.join("INSTRUCTIONS.md");
+    let validator_path = pack_dir.join("validate_pack.py");
+    let casting_path = pack_dir.join("casting.json");
+    let characters_path = pack_dir.join("characters.json");
+    let glossary_path = pack_dir.join("glossary.json");
+    let prompt_path = pack_dir.join("AGENT_PROMPT.txt");
+
+    let has_manifest = manifest_path.is_file();
+    let has_instructions = instructions_path.is_file();
+    let has_validator = validator_path.is_file();
+    let has_casting = casting_path.is_file();
+    let has_characters = characters_path.is_file();
+    let has_glossary = glossary_path.is_file();
+
+    let mut modified_epoch_secs = file_modified_epoch_secs(&manifest_path);
+    let mut bump_mtime = |p: &Path| {
+        if let Some(secs) = file_modified_epoch_secs(p) {
+            modified_epoch_secs = Some(modified_epoch_secs.map_or(secs, |cur| cur.max(secs)));
+        }
+    };
+
+    let mut game = None;
+    let mut player_character = None;
+    let mut player_gender = None;
+    let mut player_dialect = None;
+    let mut needs_casting = false;
+    let mut dialects = Vec::new();
+    let mut available_dialects = Vec::new();
+
+    if has_manifest {
+        if let Ok(raw) = fs::read_to_string(&manifest_path) {
+            let trimmed = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+            if let Ok(val) = serde_json::from_str::<Value>(trimmed) {
+                game = val.get("game").and_then(Value::as_str).map(str::to_owned);
+                player_character = val
+                    .get("player_character")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned);
+                player_gender = val
+                    .get("player_gender")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned);
+                player_dialect = val
+                    .get("player_dialect")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned);
+                needs_casting = val
+                    .get("needs_casting")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                if let Some(arr) = val.get("dialects").and_then(Value::as_array) {
+                    dialects = arr
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect();
+                }
+                if let Some(arr) = val.get("available_dialects").and_then(Value::as_array) {
+                    available_dialects = arr
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect();
+                }
+            }
+        }
+    }
+
+    let shards_dir = pack_dir.join("shards");
+    let search_dir = if shards_dir.is_dir() {
+        shards_dir
+    } else {
+        pack_dir.to_path_buf()
+    };
+    let mut shard_count = 0usize;
+    let mut total_lines = 0usize;
+    let mut translated_lines = 0usize;
+    if let Ok(entries) = fs::read_dir(&search_dir) {
+        let mut tsv_paths: Vec<PathBuf> = entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| {
+                p.is_file()
+                    && p.extension()
+                        .and_then(|e| e.to_str())
+                        .is_some_and(|e| e.eq_ignore_ascii_case("tsv"))
+            })
+            .collect();
+        tsv_paths.sort();
+        shard_count = tsv_paths.len();
+        for p in tsv_paths {
+            bump_mtime(&p);
+            if let Ok(raw) = fs::read_to_string(&p) {
+                let text = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+                for (idx, line) in text.lines().enumerate() {
+                    let row = line.trim_end_matches('\r');
+                    if row.trim().is_empty() {
+                        continue;
+                    }
+                    if idx == 0 && row.starts_with("id\t") {
+                        continue;
+                    }
+                    total_lines += 1;
+                    let cols: Vec<&str> = row.split('\t').collect();
+                    if cols.len() >= 7 && !cols[6..].join("\t").trim().is_empty() {
+                        translated_lines += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    let mut total_export_files = 0usize;
+    for flag in [
+        has_manifest,
+        has_instructions,
+        has_validator,
+        has_casting,
+        has_characters,
+        has_glossary,
+        prompt_path.is_file(),
+    ] {
+        if flag {
+            total_export_files += 1;
+        }
+    }
+    total_export_files += shard_count;
+    if let Ok(dialects_rd) = fs::read_dir(pack_dir.join("dialects")) {
+        total_export_files += dialects_rd
+            .filter_map(Result::ok)
+            .filter(|e| {
+                e.path()
+                    .extension()
+                    .and_then(|x| x.to_str())
+                    .is_some_and(|x| x.eq_ignore_ascii_case("json"))
+            })
+            .count();
+    }
+
+    let agent_prompt = prompt_path
+        .is_file()
+        .then(|| fs::read_to_string(&prompt_path).ok())
+        .flatten()
+        .map(|s| s.strip_prefix('\u{feff}').unwrap_or(&s).to_owned());
+
+    let exists = pack_dir.is_dir() && (has_manifest || shard_count > 0);
+    AgentPackStatus {
+        default_dir: default_dir.to_string_lossy().into_owned(),
+        pack_dir: pack_dir.to_string_lossy().into_owned(),
+        exists,
+        shard_count,
+        translated_lines,
+        total_lines,
+        total_export_files,
+        needs_casting,
+        game,
+        player_character,
+        player_gender,
+        player_dialect,
+        dialects,
+        available_dialects,
+        has_manifest,
+        has_instructions,
+        has_validator,
+        has_casting,
+        has_characters,
+        has_glossary,
+        agent_prompt,
+        modified_epoch_secs,
+    }
+}
+
+#[tauri::command]
+async fn agent_pack_status(
+    lab: State<'_, Shared>,
+    out_dir: Option<String>,
+) -> Result<AgentPackStatus, String> {
+    let (default_dir, target_dir) = {
+        let lab = lock(&lab);
+        let default_dir = lab.default_agent_pack_dir();
+        let target_dir = out_dir
+            .filter(|s| !s.trim().is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| default_dir.clone());
+        (default_dir, target_dir)
+    };
+    off_thread(move || Ok(scan_agent_pack_dir(&default_dir, &target_dir))).await
+}
+
+#[tauri::command]
+fn open_folder(path: String) -> Result<(), String> {
+    open_path_in_explorer(&path)
+}
+
 #[tauri::command]
 async fn export_agent_pack(
     lab: State<'_, Shared>,
@@ -2618,12 +2947,17 @@ async fn export_agent_pack(
     shard_lines: Option<usize>,
     scope: Option<String>,
     include_all_dialects: Option<bool>,
-) -> Result<AgentPackExport, String> {
-    let (job, target_dir, opts) = {
+) -> Result<AgentPackExportSummary, String> {
+    let normalized_scope = match scope.as_deref().unwrap_or("untranslated") {
+        "review" => "review".to_owned(),
+        "all" => "all".to_owned(),
+        _ => "untranslated".to_owned(),
+    };
+    let (job, target_dir, opts, used_default_dir) = {
         let mut lab = lock(&lab);
         lab.idle()?;
         lab.load_accents();
-        let todo = match scope.as_deref().unwrap_or("untranslated") {
+        let todo = match normalized_scope.as_str() {
             "review" => lab.todo(true),
             "all" => lab
                 .entries
@@ -2637,20 +2971,78 @@ async fn export_agent_pack(
         if todo.is_empty() {
             return Err("no selected lines match the chosen export scope".into());
         }
-        let dir = out_dir
-            .filter(|s| !s.trim().is_empty())
+        let custom_dir = out_dir
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty());
+        let used_default_dir = custom_dir.is_none();
+        let dir = custom_dir
             .map(PathBuf::from)
-            .unwrap_or_else(|| project::work_dir(&lab.project_title).join("agent_pack"));
-        if dir.parent().is_some_and(|p| p.exists()) {
-            lab.check_output(&dir.join("manifest.json"))?;
-        }
+            .unwrap_or_else(|| lab.default_agent_pack_dir());
+        lab.check_output_dir(&dir)?;
         let opts = AgentPackOptions {
             shard_lines: shard_lines.unwrap_or(200),
             include_all_dialects: include_all_dialects.unwrap_or(true),
         };
-        (lab.offline_job(todo), dir, opts)
+        (lab.offline_job(todo), dir, opts, used_default_dir)
     };
-    off_thread(move || agent_pack::export_agent_pack_with_options(&job, &target_dir, &opts)).await
+    let scope_for_res = normalized_scope;
+    off_thread(move || {
+        let sorter = Classifier::new(&job.knowledge);
+        let mut cat_counts: BTreeMap<&str, usize> = BTreeMap::new();
+        for line in &job.lines {
+            if job.todo.contains(&line.id) {
+                *cat_counts
+                    .entry(sorter.category(&line.file, &line.key, &line.source))
+                    .or_default() += 1;
+            }
+        }
+        let categories: Vec<AgentPackCategoryCount> = CATEGORIES
+            .iter()
+            .filter_map(|(id, _)| {
+                cat_counts.get(id).map(|&count| AgentPackCategoryCount {
+                    id: (*id).to_owned(),
+                    count,
+                })
+            })
+            .collect();
+
+        let exported = agent_pack::export_agent_pack_with_options(&job, &target_dir, &opts)?;
+        let out_path = PathBuf::from(&exported.out_dir);
+        let has_validator = exported.files.iter().any(|f| f == "validate_pack.py");
+        let has_instructions = exported.files.iter().any(|f| f == "INSTRUCTIONS.md");
+        let available_dialects: Vec<String> = exported
+            .files
+            .iter()
+            .filter_map(|f| f.strip_prefix("dialects/")?.strip_suffix(".json"))
+            .map(str::to_owned)
+            .collect();
+        let file_count = exported.files.len();
+        Ok(AgentPackExportSummary {
+            out_dir: exported.out_dir,
+            shard_count: exported.shard_count,
+            total_lines: exported.total_lines,
+            file_count,
+            dialects: exported.dialects,
+            available_dialects,
+            categories,
+            files: exported.files,
+            agent_prompt: exported.agent_prompt,
+            needs_casting: exported.needs_casting,
+            has_validator,
+            has_instructions,
+            instructions_path: out_path
+                .join("INSTRUCTIONS.md")
+                .to_string_lossy()
+                .into_owned(),
+            validator_path: out_path
+                .join("validate_pack.py")
+                .to_string_lossy()
+                .into_owned(),
+            used_default_dir,
+            scope: scope_for_res,
+        })
+    })
+    .await
 }
 
 #[tauri::command]
@@ -2658,7 +3050,11 @@ async fn import_agent_pack(
     lab: State<'_, Shared>,
     pack_path: String,
 ) -> Result<AgentPackImportSummary, String> {
-    let path = PathBuf::from(pack_path.trim());
+    let trimmed = pack_path.trim().to_owned();
+    if trimmed.is_empty() {
+        return Err("choose an agent pack folder or TSV file".into());
+    }
+    let path = PathBuf::from(&trimmed);
     let job = {
         let mut lab = lock(&lab);
         lab.idle()?;
@@ -2667,7 +3063,7 @@ async fn import_agent_pack(
         lab.offline_job(all_ids)
     };
     let imported = off_thread(move || agent_pack::import_agent_pack(&job, &path)).await?;
-    {
+    let status = {
         let mut lab = lock(&lab);
         lab.idle()?;
         lab.apply_agent_pack_metadata(
@@ -2675,10 +3071,34 @@ async fn import_agent_pack(
             imported.glossary.as_deref(),
             imported.casting.as_ref(),
         );
+        if imported.characters_updated > 0 {
+            lab.attribute();
+        }
         lab.apply_imported_lines(&imported.entries);
-    }
+        lab.status()
+    };
     save_non_blocking(&lab)?;
+    let mut issue_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut flagged_lines = Vec::new();
+    let mut flagged_total = 0usize;
+    for row in &imported.entries {
+        if !row.passed {
+            flagged_total += 1;
+            for code in &row.issues {
+                *issue_counts.entry(code.clone()).or_default() += 1;
+            }
+            if flagged_lines.len() < MAX_IMPORT_FLAGGED_LINES {
+                flagged_lines.push(AgentPackIssueLine {
+                    entry_index: row.entry_index,
+                    key: row.key.clone(),
+                    issues: row.issues.clone(),
+                    translation: row.translation.clone(),
+                });
+            }
+        }
+    }
     Ok(AgentPackImportSummary {
+        pack_path: trimmed,
         imported: imported.imported,
         passed: imported.passed,
         needs_review: imported.needs_review,
@@ -2687,6 +3107,10 @@ async fn import_agent_pack(
         characters_updated: imported.characters_updated,
         glossary_updated: imported.glossary_updated,
         casting_updated: imported.casting_updated,
+        issue_counts,
+        flagged_lines,
+        flagged_total,
+        status,
     })
 }
 
@@ -4311,8 +4735,10 @@ pub fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         retranslate_speaker,
         speaker_work,
         // Option B: External AI Agent Pack Bridge
+        agent_pack_status,
         export_agent_pack,
         import_agent_pack,
+        open_folder,
         // Option C: Native Async Cloud Batch API
         submit_cloud_batch,
         poll_cloud_batch,
@@ -4871,5 +5297,57 @@ mod tests {
 
         let too_big = vec![0x89u8; MAX_AVATAR_BYTES + 1];
         assert!(encode_avatar_data_url("image/png", &too_big).is_none());
+    }
+
+    #[test]
+    fn agent_pack_status_and_check_output_dir_work() {
+        let base = std::env::temp_dir().join(format!("gtl-ap-status-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let game_dir = base.join("game");
+        let work_dir = base.join("work");
+        fs::create_dir_all(&game_dir).unwrap();
+        fs::create_dir_all(&work_dir).unwrap();
+
+        let mut l = lab(2);
+        l.game_dir = game_dir.to_string_lossy().into_owned();
+        // Fresh subfolder inside game dir must be rejected; outside must be allowed.
+        assert!(l.check_output_dir(&game_dir.join("new_sub/agent_pack")).is_err());
+        let pack_dir = work_dir.join("agent_pack");
+        assert!(l.check_output_dir(&pack_dir).is_ok());
+
+        // Missing pack reports exists = false.
+        let empty = scan_agent_pack_dir(&pack_dir, &pack_dir);
+        assert!(!empty.exists);
+        assert_eq!(empty.total_lines, 0);
+
+        // Export a real pack, translate 1 line, verify scan counts.
+        let todo: HashSet<usize> = [0, 1].into_iter().collect();
+        let job = l.offline_job(todo);
+        let exported = agent_pack::export_agent_pack_with_options(
+            &job,
+            &pack_dir,
+            &AgentPackOptions::default(),
+        )
+        .unwrap();
+        assert!(exported.files.iter().any(|f| f == "validate_pack.py"));
+        let shard = pack_dir.join(exported.files.iter().find(|f| f.ends_with(".tsv")).unwrap());
+        let raw = fs::read_to_string(&shard).unwrap();
+        let updated: Vec<String> = raw
+            .lines()
+            .enumerate()
+            .map(|(i, line)| if i == 1 { format!("{line}أهلاً {{name}}") } else { line.to_owned() })
+            .collect();
+        fs::write(&shard, updated.join("\n") + "\n").unwrap();
+
+        let st = scan_agent_pack_dir(&pack_dir, &pack_dir);
+        assert!(st.exists);
+        assert!(st.has_manifest && st.has_instructions && st.has_validator);
+        assert_eq!(st.shard_count, 1);
+        assert_eq!(st.total_lines, 2);
+        assert_eq!(st.translated_lines, 1);
+        assert!(st.agent_prompt.as_deref().is_some_and(|p| p.contains("INSTRUCTIONS.md")));
+        assert!(st.modified_epoch_secs.is_some());
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

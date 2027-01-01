@@ -29,17 +29,22 @@
           <span data-ar="الترجمة" data-en="Translate"></span>
           <i id="badge-review" class="rail-badge warn" hidden></i>
         </button>
-        <button type="button" class="rail-btn" data-page="dialects" title="Alt+4">
+        <button type="button" class="rail-btn" data-page="agent-pack" title="Alt+4">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v9m0 0l-3.5-3.5M12 12l3.5-3.5M4 14.5v3A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span data-ar="حزمة الوكيل" data-en="Agent Pack"></span>
+          <i id="badge-agent-pack" class="rail-dot on" hidden></i>
+        </button>
+        <button type="button" class="rail-btn" data-page="dialects" title="Alt+5">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 8h8M8 12h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           <span data-ar="اللهجات" data-en="Dialects"></span>
           <i id="badge-dialects" class="rail-badge danger" hidden></i>
         </button>
-        <button type="button" class="rail-btn" data-page="providers" title="Alt+5">
+        <button type="button" class="rail-btn" data-page="providers" title="Alt+6">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           <span data-ar="النماذج" data-en="Models"></span>
           <i id="rail-model-dot" class="rail-dot"></i>
         </button>
-        <button type="button" class="rail-btn" data-page="publish" title="Alt+6">
+        <button type="button" class="rail-btn" data-page="publish" title="Alt+7">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
           <span data-ar="النشر" data-en="Publish"></span>
         </button>
@@ -61,6 +66,10 @@
             <span class="chip-dot" id="tb-game-dot"></span>
             <bdi id="tb-game-name" dir="auto"></bdi>
           </button>
+          <div id="tb-mode-switcher" class="mode-switcher" role="group" data-ar-label="مسار الترجمة" data-en-label="Translation mode" hidden>
+            <button type="button" id="tb-mode-external" data-mode="external" data-ar="حزمة الوكيل" data-en="External Agent"></button>
+            <button type="button" id="tb-mode-studio" data-mode="studio" data-ar="وكيل الاستوديو" data-en="In-Studio Agent"></button>
+          </div>
           <div id="tb-progress" class="tb-progress" hidden>
             <div class="mini-meter" id="top-meter" aria-hidden="true"><i class="passed"></i><i class="review"></i><i class="failed"></i><i class="rest"></i></div>
             <bdi id="tb-counts" class="mono-num" dir="ltr"></bdi>
@@ -156,6 +165,65 @@
                 </div>
               </div>
             </div>
+
+            <!-- Prominent Choose Translation Mode Section (shown right after selecting a game) -->
+            <section id="mode-chooser-card" class="card mode-chooser-card" hidden>
+              <div class="mode-chooser-head">
+                <div>
+                  <span class="pill accent" data-ar="الخطوة التالية" data-en="Next Step"></span>
+                  <h2 data-ar="كيف تريد ترجمة هذه اللعبة؟" data-en="How would you like to translate this game?"></h2>
+                  <p class="quiet sm-text" data-ar="اختر المسار الأنسب لك — يمكنك التبديل بين المسارين في أي وقت من الشريط العلوي دون فقدان أي تقدم." data-en="Choose your preferred workflow — you can switch between both paths at any time from the top bar without losing progress."></p>
+                </div>
+              </div>
+
+              <div class="mode-chooser-grid">
+                <!-- Path 1: External Agent Pack -->
+                <article id="mode-card-external" class="mode-card mode-card-external">
+                  <div class="mode-card-top">
+                    <div class="mode-icon external" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3v10m0 0l-3.5-3.5M12 13l3.5-3.5M4 15v2.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </div>
+                    <div class="mode-badges">
+                      <span class="pill accent" data-ar="تحميل ورفع مترجمة" data-en="Download &amp; Re-upload"></span>
+                      <span id="mode-ext-status-pill" class="pill ok" hidden></span>
+                    </div>
+                  </div>
+                  <h3 data-ar="حزمة الوكيل الخارجي (Agent Pack)" data-en="External Agent Pack"></h3>
+                  <p class="quiet sm-text" data-ar="صدّر نصوص اللعبة في حزمة جاهزة ومستقلة (ملفات TSV + مكتبة اللهجات الـ 12 + التعليمات + فاحص validate_pack.py) لتترجمها عبر Codex أو Claude Code أو Antigravity، ثم ارفعها مترجمة للاستوديو." data-en="Export extracted game text as a self-contained pack (TSV shards + all 12 dialects + instructions + validate_pack.py) for Codex, Claude Code, Antigravity, or Gemini CLI, then re-upload the translated pack back into Studio."></p>
+                  <ul class="mode-features">
+                    <li data-ar="لا يتطلب إعداد مفاتيح API أو نماذج داخل الاستوديو" data-en="No in-Studio API keys or model configuration required"></li>
+                    <li data-ar="أمر جاهز للنسخ مع فتح مجلد الحزمة بنقرة واحدة" data-en="Ready-to-paste agent prompt &amp; 1-click Open Folder"></li>
+                    <li data-ar="فحص جودة كامل ودمج الشخصيات والمسرد واللهجات عند الرفع" data-en="Full QA validation + automatic cast, glossary &amp; dialect merge"></li>
+                  </ul>
+                  <div class="mode-card-foot">
+                    <button type="button" id="choose-mode-external" class="btn primary full" data-idle data-ar="استخدام حزمة الوكيل الخارجي" data-en="Use External Agent Pack"></button>
+                  </div>
+                </article>
+
+                <!-- Path 2: In-Studio Agent -->
+                <article id="mode-card-studio" class="mode-card mode-card-studio">
+                  <div class="mode-card-top">
+                    <div class="mode-icon studio" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3l2.2 5.3L19.5 10l-5.3 1.7L12 17l-2.2-5.3L4.5 10l5.3-1.7L12 3zM19 16l1 2.4L22.5 19.5 20 20.5 19 23l-1-2.5-2.5-1 2.5-1.1L19 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                    </div>
+                    <div class="mode-badges">
+                      <span class="pill" data-ar="الأجنت داخل الاستوديو" data-en="Built-in AI Agent"></span>
+                      <span id="mode-studio-model-pill" class="pill"></span>
+                    </div>
+                  </div>
+                  <h3 data-ar="الوكيل داخل الاستوديو" data-en="In-Studio AI Agent"></h3>
+                  <p class="quiet sm-text" data-ar="استخدم وكيل الاستوديو المدمج للتعرّف التلقائي على الشخصيات وتوزيع اللهجات وترجمة السطور بالتوازي مع فحص مباشر ومصحّح تلقائي، أو إرسال دفعات سحابية." data-en="Translate directly inside Studio using built-in AI discovery, voice casting, parallel workers with live QA &amp; auto-repair, or async Cloud Batch jobs."></p>
+                  <ul class="mode-features">
+                    <li data-ar="تعرّف تلقائي على الشخصيات والويكي وتوزيع اللهجات" data-en="Automatic character discovery, wiki lore &amp; dialect casting"></li>
+                    <li data-ar="ترجمة متوازية سريعة مع مصحّح تلقائي ومفتش سطر مباشر" data-en="Parallel Turbo workers, Auto-Fixer &amp; live Line Inspector"></li>
+                    <li data-ar="يدعم النماذج المحلية (LM Studio / Ollama) والسحابية" data-en="Works with local LLMs (LM Studio / Ollama) &amp; cloud APIs"></li>
+                  </ul>
+                  <div class="mode-card-foot">
+                    <button type="button" id="choose-mode-studio" class="btn full" data-idle data-ar="الدخول إلى الوكيل داخل الاستوديو" data-en="Use In-Studio Agent"></button>
+                  </div>
+                </article>
+              </div>
+            </section>
 
             <!-- Installed Games & Folder Picker -->
             <div id="games-picker-card" class="card">
@@ -383,7 +451,10 @@
           <div id="review-empty" class="empty-state" hidden>
             <h1 tabindex="-1" data-ar="لا توجد سطور للترجمة بعد" data-en="No lines to translate yet"></h1>
             <p class="quiet" data-ar="اختر لعبة واستخرج نصوصها من «المشاريع» (أو افتح ملفاً منفصلاً)، ثم ارجع إلى هنا." data-en="Choose a game and extract its text in Projects (or open a single file), then come back here."></p>
-            <button type="button" class="btn primary" data-page="projects" data-ar="الذهاب إلى المشاريع" data-en="Go to Projects"></button>
+            <div class="btn-group">
+              <button type="button" id="review-empty-extract" class="btn primary" data-idle hidden data-ar="استخراج نصوص اللعبة الآن" data-en="Extract game text now"></button>
+              <button type="button" class="btn" data-page="projects" data-ar="الذهاب إلى المشاريع" data-en="Go to Projects"></button>
+            </div>
           </div>
 
           <div id="review-body" class="tr-shell">
@@ -497,7 +568,7 @@
                       <div><dt dir="ltr">Ctrl+↓ / Ctrl+↑</dt><dd data-ar="السطر التالي / السابق" data-en="Next / previous line"></dd></div>
                       <div><dt dir="ltr">F6</dt><dd data-ar="تبديل التركيز إلى مفتش السطر" data-en="Focus line inspector"></dd></div>
                       <div><dt dir="ltr">Ctrl+F</dt><dd data-ar="البحث" data-en="Search"></dd></div>
-                      <div><dt dir="ltr">Alt+1 … Alt+6</dt><dd data-ar="التنقل بين الأقسام" data-en="Switch workspace"></dd></div>
+                      <div><dt dir="ltr">Alt+1 … Alt+7</dt><dd data-ar="التنقل بين الأقسام" data-en="Switch workspace"></dd></div>
                     </dl>
                   </details>
                 </div>
@@ -553,6 +624,223 @@
                   </div>
                 </div>
               </aside>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 3B. EXTERNAL AGENT PACK WORKSPACE ==================== -->
+        <section id="page-agent-pack" class="page flex-page" hidden>
+          <div class="subbar">
+            <div class="subbar-start">
+              <button type="button" id="ap-back-mode" class="btn ghost sm" data-ar="تغيير الطريقة" data-en="Change mode"></button>
+              <h1 tabindex="-1" data-ar="حزمة الوكيل الخارجي (تحميل ورفع مترجمة)" data-en="External Agent Pack (Download &amp; Re-upload)"></h1>
+              <span id="ap-header-pill" class="pill accent" hidden></span>
+            </div>
+            <div class="subbar-end">
+              <button type="button" id="ap-switch-to-studio" class="btn ghost sm" data-ar="الانتقال إلى وكيل الاستوديو ←" data-en="Switch to In-Studio Agent →"></button>
+            </div>
+          </div>
+
+          <div id="ap-empty" class="empty-state" hidden>
+            <h2 data-ar="اختر لعبة أولاً لبدء حزمة الوكيل الخارجي" data-en="Select a game first to use External Agent Pack"></h2>
+            <p class="quiet" data-ar="افتح لعبة من «المشاريع» (أو افتح ملف نصوص منفصل) لتصدير حزمة الترجمة وإعادة رفعها بعد ترجمتها." data-en="Open a game in Projects (or load a single text file) to export a self-contained Agent Pack and upload it back after translation."></p>
+            <button type="button" class="btn primary" data-page="projects" data-ar="الذهاب إلى المشاريع" data-en="Go to Projects"></button>
+          </div>
+
+          <div id="ap-workspace" class="ap-scroll" hidden>
+            <div class="page-wrap ap-wrap">
+              <!-- Visual 3-Step Flow Indicator -->
+              <ol class="ap-stepper" aria-label="Agent Pack workflow steps">
+                <li id="ap-step-ind-1" class="ap-step active">
+                  <span class="ap-step-num">1</span>
+                  <div>
+                    <strong data-ar="تحميل / تصدير الحزمة" data-en="Export Translation Pack"></strong>
+                    <small data-ar="استخراج النصوص + اللهجات + التعليمات" data-en="Shards + dialects + instructions"></small>
+                  </div>
+                </li>
+                <li id="ap-step-ind-2" class="ap-step">
+                  <span class="ap-step-num">2</span>
+                  <div>
+                    <strong data-ar="رفع الحزمة المترجمة" data-en="Upload Translated Pack"></strong>
+                    <small data-ar="فحص الجودة + دمج الشخصيات والمسرد" data-en="QA check + cast &amp; glossary merge"></small>
+                  </div>
+                </li>
+                <li id="ap-step-ind-3" class="ap-step">
+                  <span class="ap-step-num">3</span>
+                  <div>
+                    <strong data-ar="المراجعة والتثبيت والنشر" data-en="Review, Install &amp; Publish"></strong>
+                    <small data-ar="تثبيت مباشر على اللعبة أو بناء ZIP" data-en="Direct game install or ZIP pack"></small>
+                  </div>
+                </li>
+              </ol>
+
+              <!-- Inline Extract Notice if game text hasn't been extracted yet -->
+              <div id="ap-extract-callout" class="card ap-extract-callout" hidden>
+                <div class="ap-callout-body">
+                  <strong data-ar="نصوص اللعبة لم تُستخرج بعد" data-en="Game text hasn't been extracted yet"></strong>
+                  <p class="quiet sm-text" data-ar="اختر لغة الأصل أدناه — عند الضغط على «تصدير» سيستخرج الاستوديو النصوص تلقائياً ويُنشئ حزمة الوكيل في خطوة واحدة." data-en="Select the source language below — clicking Export will automatically extract game text and create the Agent Pack in one step."></p>
+                </div>
+                <div class="btn-group">
+                  <label class="inline-field compact">
+                    <span data-ar="لغة الأصل:" data-en="Source language:"></span>
+                    <select id="ap-source-lang" dir="ltr"></select>
+                  </label>
+                  <button type="button" id="ap-extract-only" class="btn sm" data-idle data-ar="استخراج النصوص فقط" data-en="Extract text only"></button>
+                </div>
+              </div>
+
+              <!-- Existing Agent Pack Detected Banner -->
+              <div id="ap-existing-banner" class="card ap-existing-banner" hidden>
+                <div class="ap-existing-top">
+                  <div class="ap-existing-info">
+                    <div class="title-row">
+                      <span class="pill ok" data-ar="حزمة محفوظة جاهزة" data-en="Existing Pack Detected"></span>
+                      <strong id="ap-existing-summary"></strong>
+                    </div>
+                    <p class="path-line"><bdi id="ap-existing-path" class="path" dir="ltr"></bdi></p>
+                    <div id="ap-existing-chips" class="ap-mini-chips"></div>
+                  </div>
+                  <div class="btn-group">
+                    <button type="button" id="ap-existing-open" class="btn sm" data-ar="فتح المجلد" data-en="Open Folder"></button>
+                    <button type="button" id="ap-existing-copy-prompt" class="btn sm" data-ar="نسخ أمر الوكيل" data-en="Copy Prompt"></button>
+                    <button type="button" id="ap-existing-import" class="btn primary sm" data-idle data-ar="رفع واستيراد هذه الحزمة" data-en="Import This Pack"></button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Main 2-Step Cards Grid -->
+              <div class="ap-steps-grid">
+                <!-- STEP 1: EXPORT / DOWNLOAD FOR EXTERNAL AGENT -->
+                <section id="ap-step1-card" class="card ap-step-card">
+                  <div class="ap-card-head">
+                    <span class="ap-step-badge">1</span>
+                    <div>
+                      <h2 data-ar="تصدير ملفات الترجمة للوكيل الخارجي" data-en="Step 1 · Export Translation Pack"></h2>
+                      <p class="quiet sm-text" data-ar="ينشئ مجلداً مستقلاً يحتوي على shards/*.tsv وdialects/*.json وINSTRUCTIONS.md وAGENT_PROMPT.txt وvalidate_pack.py." data-en="Generates a self-contained folder with shards/*.tsv, dialects/*.json, INSTRUCTIONS.md, AGENT_PROMPT.txt, and validate_pack.py."></p>
+                    </div>
+                  </div>
+
+                  <div class="ap-form-grid">
+                    <label class="field">
+                      <span data-ar="نطاق السطور" data-en="Export scope"></span>
+                      <select id="ap-page-scope">
+                        <option value="untranslated" data-ar="السطور غير المترجمة" data-en="Untranslated lines"></option>
+                        <option value="review" data-ar="سطور تحتاج مراجعة (للإصلاح)" data-en="Needs Review (repair)"></option>
+                        <option value="all" data-ar="كل السطور المحددة" data-en="All selected lines"></option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span data-ar="عدد السطور في كل ملف (Shard)" data-en="Lines per shard"></span>
+                      <input id="ap-page-shard-lines" type="number" min="20" max="1000" value="200" dir="ltr">
+                    </label>
+                  </div>
+
+                  <label class="check-row ap-check-box">
+                    <input type="checkbox" id="ap-page-all-dialects" checked>
+                    <span>
+                      <b data-ar="تضمين مكتبة اللهجات الـ 12 كاملة للوكيل" data-en="Include all 12 built-in dialects for agent casting"></b>
+                      <small data-ar="يمكّن الوكيل من اقتراح لهجات للشخصيات والمناطق واستشارتك قبل البدء بالترجمة." data-en="Allows the agent to propose dialects for characters/regions and consult you before translating."></small>
+                    </span>
+                  </label>
+
+                  <div class="field">
+                    <span data-ar="مجلد الحفظ (اتركه فارغاً لاستخدام مجلد المشروع الافتراضي)" data-en="Destination folder (leave blank for default project folder)"></span>
+                    <div class="inline-row">
+                      <input id="ap-page-out-dir" dir="ltr" spellcheck="false" data-ar-hint="المجلد الافتراضي للمشروع" data-en-hint="Default project agent pack folder">
+                      <button type="button" id="ap-page-pick-out" class="btn sm" data-ar="اختيار مجلد…" data-en="Browse…"></button>
+                      <button type="button" id="ap-page-reset-out" class="btn ghost sm" hidden data-ar="الافتراضي" data-en="Default"></button>
+                    </div>
+                    <small id="ap-default-dir-hint" class="quiet xs-text"></small>
+                  </div>
+
+                  <button type="button" id="ap-page-export-btn" class="btn primary lg full" data-idle data-ar="تصدير حزمة الوكيل الآن" data-en="Export Agent Pack"></button>
+
+                  <!-- Export Result & Prompt Card -->
+                  <div id="ap-page-export-result" class="ap-result-panel" hidden>
+                    <div class="ap-result-head">
+                      <strong id="ap-exp-headline"></strong>
+                      <span id="ap-exp-casting-pill" class="pill"></span>
+                    </div>
+                    <div id="ap-exp-stats" class="ap-stat-strip"></div>
+                    <div id="ap-exp-categories" class="ap-mini-chips"></div>
+                    <div class="ap-path-bar">
+                      <bdi id="ap-exp-path" class="path" dir="ltr"></bdi>
+                      <div class="btn-group">
+                        <button type="button" id="ap-exp-open-folder" class="btn sm primary" data-ar="فتح المجلد" data-en="Open Folder"></button>
+                        <button type="button" id="ap-exp-copy-path" class="btn sm" data-ar="نسخ المسار" data-en="Copy Path"></button>
+                      </div>
+                    </div>
+
+                    <div id="ap-prompt-box" class="ap-prompt-box" hidden>
+                      <div class="ap-prompt-head">
+                        <strong data-ar="أمر جاهز للوكيل الخارجي (Codex / Claude Code / Antigravity / Gemini CLI)" data-en="Ready-to-Paste Agent Prompt (Codex / Claude Code / Antigravity / Gemini CLI)"></strong>
+                        <button type="button" id="ap-copy-prompt-btn" class="btn sm primary" data-ar="نسخ الأمر للوكيل" data-en="Copy Agent Prompt"></button>
+                      </div>
+                      <pre id="ap-prompt-preview" class="ap-prompt-pre" dir="auto" tabindex="0"></pre>
+                      <ol class="ap-quick-guide">
+                        <li data-ar="الصق الأمر أعلاه في وكيلك الخارجي — سيقرأ INSTRUCTIONS.md ويسألك عن اللهجات وسياسة الأسماء أولاً." data-en="Paste the prompt above into your external agent — it reads INSTRUCTIONS.md and consults you on dialects and names first."></li>
+                        <li data-ar="بعد موافقتك سيترجم ملفات shards/*.tsv ويتحقق منها عبر python validate_pack.py . حتى يظهر PASS." data-en="After your approval it translates shards/*.tsv and validates with python validate_pack.py . until PASS."></li>
+                        <li data-ar="ارجع للخطوة 2 هنا لرفع المجلد المترجم وإدخاله مباشرة في الاستوديو." data-en="Return to Step 2 here to upload the translated folder back into Studio."></li>
+                      </ol>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- STEP 2: UPLOAD / IMPORT TRANSLATED PACK -->
+                <section id="ap-step2-card" class="card ap-step-card">
+                  <div class="ap-card-head">
+                    <span class="ap-step-badge ok">2</span>
+                    <div>
+                      <h2 data-ar="رفع الحزمة المترجمة إلى الاستوديو" data-en="Step 2 · Upload Translated Pack"></h2>
+                      <p class="quiet sm-text" data-ar="يقرأ كل ملفات shards/*.tsv ويدمج characters.json وglossary.json وcasting.json ويجري فحص جودة الاستوديو الكامل." data-en="Reads all shards/*.tsv, merges characters.json, glossary.json, and casting.json, and runs Studio's full QA validation."></p>
+                    </div>
+                  </div>
+
+                  <div class="ap-upload-zone">
+                    <div class="ap-upload-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 16V6m0 0l-4 4m4-4l4 4M4 15v2.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </div>
+                    <strong data-ar="جاهز لرفع الملفات المترجمة؟" data-en="Ready to upload the translated files?"></strong>
+                    <p class="quiet sm-text" data-ar="اختر مجلد الحزمة المترجمة (أو استورد مباشرة من المجلد المُصدَّر) لفحص السطور وتحديث المشروع." data-en="Pick the translated pack folder (or import straight from your exported folder) to validate lines and update the project."></p>
+                    <div class="ap-upload-actions">
+                      <button type="button" id="ap-page-import-last" class="btn primary lg full" data-idle hidden data-ar="استيراد مباشرة من مجلد الحزمة المُصدَّر" data-en="Import from Exported Pack Folder"></button>
+                      <div class="btn-group ap-upload-btn-row">
+                        <button type="button" id="ap-page-import-folder" class="btn primary full" data-idle data-ar="اختيار مجلد الحزمة المترجمة…" data-en="Browse Translated Pack Folder…"></button>
+                        <button type="button" id="ap-page-import-file" class="btn full" data-idle data-ar="استيراد ملف TSV واحد…" data-en="Import Single TSV File…"></button>
+                      </div>
+                    </div>
+                    <small id="ap-last-folder-hint" class="path xs-text" hidden></small>
+                  </div>
+
+                  <!-- Import Validation & Summary Panel -->
+                  <div id="ap-page-import-result" class="ap-result-panel" hidden>
+                    <div id="ap-imp-banner" class="notice ok"></div>
+                    <div id="ap-imp-stats" class="ap-import-stats"></div>
+                    <div id="ap-imp-meta" class="ap-mini-chips" hidden></div>
+                    <div id="ap-imp-issues" class="ap-mini-chips" hidden></div>
+                    <details id="ap-imp-flagged-box" class="ap-details" hidden>
+                      <summary id="ap-imp-flagged-title"></summary>
+                      <ul id="ap-imp-flagged-list" class="ap-flagged-list"></ul>
+                    </details>
+                    <details id="ap-imp-warnings-box" class="ap-details" hidden>
+                      <summary id="ap-imp-warnings-title"></summary>
+                      <ul id="ap-imp-warnings-list" class="paths" dir="ltr"></ul>
+                    </details>
+                  </div>
+
+                  <!-- Smooth Next Steps Continuation Bar -->
+                  <div id="ap-next-steps" class="ap-next-steps" hidden>
+                    <h3 data-ar="الخطوة التالية بعد الاستيراد" data-en="Continue Your Workflow"></h3>
+                    <p id="ap-next-summary" class="quiet sm-text"></p>
+                    <div class="ap-next-actions">
+                      <button type="button" id="ap-go-review" class="btn sm" hidden></button>
+                      <button type="button" id="ap-go-editor" class="btn sm" data-ar="فتح محرر الترجمة" data-en="Open Editor"></button>
+                      <button type="button" id="ap-go-cast" class="btn sm" data-ar="الشخصيات واللهجات" data-en="Cast &amp; Dialects"></button>
+                      <button type="button" id="ap-go-publish" class="btn primary sm" data-ar="بناء وتثبيت / نشر الحزمة" data-en="Build, Install &amp; Publish"></button>
+                    </div>
+                  </div>
+                </section>
+              </div>
             </div>
           </div>
         </section>
@@ -943,52 +1231,6 @@
         <button value="no" id="ask-no" class="btn" autofocus></button>
       </div>
     </form>
-  </dialog>
-
-  <!-- Option B: External AI Agent Pack Modal -->
-  <dialog id="modal-agent-pack" class="modal-lg" aria-labelledby="ap-title">
-    <div class="modal-head">
-      <h2 id="ap-title" data-ar="جسر الوكلاء الخارجيين (Agent Pack)" data-en="External AI Agent Pack Bridge"></h2>
-      <button type="button" class="btn ghost xs" data-close-modal="modal-agent-pack">×</button>
-    </div>
-    <p class="quiet sm-text" data-ar="صدّر حزمة مستقلة تحتوي على النصوص واللهجات والتعليمات وفاحص الجودة لتترجمها بـ Codex أو Claude Code أو Antigravity بدون إعدادات إضافية، ثم أعد استيرادها لفحص الجودة والتجميع." data-en="Export a self-contained pack with text, dialects, instructions, and validator to translate via Codex, Claude Code, or Antigravity with zero setup, then import back for full QA."></p>
-    <div class="two-col">
-      <div class="card inner-card">
-        <h3 data-ar="1. تصدير حزمة للوكيل" data-en="1. Export Agent Pack"></h3>
-        <label class="field">
-          <span data-ar="نطاق السطور" data-en="Export scope"></span>
-          <select id="ap-scope">
-            <option value="untranslated" data-ar="غير المترجمة" data-en="Untranslated"></option>
-            <option value="review" data-ar="تحتاج مراجعة (للإصلاح)" data-en="Needs Review (repair)"></option>
-            <option value="all" data-ar="كل السطور المحددة" data-en="All selected"></option>
-          </select>
-        </label>
-        <label class="field"><span data-ar="عدد السطور في كل ملف (Shard)" data-en="Lines per shard"></span><input id="ap-shard-lines" type="number" min="20" max="1000" value="200" dir="ltr"></label>
-        <label class="check-row">
-          <input type="checkbox" id="ap-all-dialects" checked>
-          <span><b data-ar="تضمين مكتبة اللهجات الـ 12 كاملة للوكيل" data-en="Include all 12 built-in dialects for agent casting"></b></span>
-        </label>
-        <div class="field">
-          <span data-ar="مجلد التصدير (اختياري)" data-en="Output folder (optional)"></span>
-          <div class="inline-row">
-            <input id="ap-out-dir" dir="ltr" data-ar-hint="افتراضي داخل مجلد المشروع" data-en-hint="Default project work folder">
-            <button type="button" id="ap-pick-out" class="btn sm" data-ar="اختيار…" data-en="Browse…"></button>
-          </div>
-        </div>
-        <button type="button" id="ap-export-btn" class="btn primary full" data-idle data-ar="تصدير Agent Pack" data-en="Export Agent Pack"></button>
-        <div id="ap-export-result" class="result-box" hidden></div>
-      </div>
-
-      <div class="card inner-card">
-        <h3 data-ar="2. استيراد نتائج الوكيل" data-en="2. Import Agent Pack"></h3>
-        <p class="quiet xs-text" data-ar="اختر مجلد الحزمة (يقرأ shards/*.tsv) أو ملف .tsv واحد." data-en="Pick the pack folder (reads shards/*.tsv) or a single .tsv file."></p>
-        <div class="btn-group">
-          <button type="button" id="ap-import-folder" class="btn primary" data-idle data-ar="استيراد مجلد الحزمة…" data-en="Import pack folder…"></button>
-          <button type="button" id="ap-import-file" class="btn" data-idle data-ar="استيراد ملف TSV…" data-en="Import TSV file…"></button>
-        </div>
-        <div id="ap-import-result" class="result-box" hidden></div>
-      </div>
-    </div>
   </dialog>
 
   <!-- Option C: Cloud Batch API Modal -->

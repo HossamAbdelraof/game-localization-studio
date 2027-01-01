@@ -3010,6 +3010,205 @@ mod tests {
     }
 
     #[test]
+    fn agent_pack_exports_hpage_player_dialect_and_all_dialects_and_validator() {
+        let accents = game_translation_lab_core::bundled_accents();
+        let mut j = job(
+            Model { provider: OpenAiProvider::local_lm_studio(), name: "test".into() },
+            &["Welcome, traveler.<hpage>I am searching for the way."],
+        );
+        j.accents = accents;
+        j.assignments.default_accent_id = Some("egyptian_warm".into());
+        j.knowledge.confirm(Character {
+            name: "Hornet".into(),
+            arabic_name: "هورنيت".into(),
+            gender: Gender::Female,
+            role: "protagonist".into(),
+            accent: "direct_arabic".into(),
+            groups: vec!["player".into()],
+            ..Default::default()
+        });
+        j.knowledge.confirm(Character {
+            name: "Elder".into(),
+            arabic_name: "العجوز".into(),
+            gender: Gender::Male,
+            role: "elder".into(),
+            ..Default::default()
+        });
+        j.lines[0].character = "Elder".into();
+
+        let dir = std::env::temp_dir().join(format!("gtl-agent-pack-hpage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let exported = agent_pack::export_agent_pack(&j, &dir, 50).unwrap();
+
+        assert!(exported.dialects.contains(&"egyptian_warm".to_owned()));
+        assert!(exported.dialects.contains(&"direct_arabic".to_owned()));
+        assert!(dir.join("dialects/direct_arabic.json").exists());
+        assert!(dir.join("dialects/alexandrian.json").exists());
+        assert!(dir.join("casting.json").exists());
+        assert!(dir.join("validate_pack.py").exists());
+        assert!(dir.join("AGENT_PROMPT.txt").exists());
+        assert!(exported.agent_prompt.contains("INSTRUCTIONS.md"));
+        let manifest: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("manifest.json")).unwrap())
+                .unwrap();
+        assert_eq!(manifest["player_character"], "Hornet");
+        assert_eq!(manifest["player_gender"], "female");
+        assert_eq!(manifest["player_dialect"], "direct_arabic");
+        assert_eq!(manifest["available_dialects"].as_array().unwrap().len(), 12);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn agent_pack_imports_agent_discovered_characters_glossary_and_casting() {
+        let mut j = job(
+            Model { provider: OpenAiProvider::local_lm_studio(), name: "test".into() },
+            &["I'm sorry about the harbor.", "I am ready to leave the port."],
+        );
+        j.accents = game_translation_lab_core::bundled_accents();
+        j.lines[0].character = "Captain Mira".into();
+        j.lines[1].character = "Captain Mira".into();
+
+        let dir = std::env::temp_dir().join(format!("gtl-agent-pack-meta-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let exported = agent_pack::export_agent_pack(&j, &dir, 50).unwrap();
+        assert!(exported.needs_casting);
+
+        // External agent populates characters.json, glossary.json, casting.json
+        std::fs::write(
+            dir.join("characters.json"),
+            serde_json::to_string_pretty(&serde_json::json!([{
+                "name": "Captain Mira",
+                "arabic_name": "كابتن ميرا",
+                "gender": "female",
+                "role": "pirate captain",
+                "groups": ["sailors"],
+                "place": "harbor",
+                "accent": "alexandrian",
+                "source": "agent"
+            }]))
+            .unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("glossary.json"),
+            serde_json::to_string_pretty(&serde_json::json!({
+                "terms": [{"term": "harbor", "translation": "المينا"}],
+                "raw": "harbor = المينا"
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("casting.json"),
+            serde_json::to_string_pretty(&serde_json::json!({
+                "default_accent_id": "modern_standard",
+                "group_accents": {"sailors": "alexandrian"},
+                "place_accents": {"harbor": "alexandrian"},
+                "priority": ["character", "group", "place"]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let shard_path = dir.join("shards/01_default.tsv");
+        let raw = std::fs::read_to_string(&shard_path).unwrap();
+        let mut rows = Vec::new();
+        for (idx, line) in raw.lines().enumerate() {
+            if idx == 0 {
+                rows.push(line.to_owned());
+            } else if idx == 1 {
+                // Correct feminine Alexandrian self-reference
+                rows.push(format!("{line}أنا آسفة يا جدع على المينا ديه"));
+            } else if idx == 2 {
+                // Wrong masculine self-reference (should trigger GENDER after merging characters.json!)
+                rows.push(format!("{line}أنا جاهز أسيب المينا ديه"));
+            }
+        }
+        std::fs::write(&shard_path, rows.join("\n") + "\n").unwrap();
+
+        let imported = agent_pack::import_agent_pack(&j, &dir).unwrap();
+        assert_eq!(imported.characters_updated, 1);
+        assert!(imported.glossary_updated);
+        assert!(imported.casting_updated);
+        assert_eq!(imported.imported, 2);
+        assert_eq!(imported.passed, 1);
+        assert_eq!(imported.needs_review, 1);
+        let bad = imported.entries.iter().find(|e| e.entry_index == 1).unwrap();
+        assert!(bad.issues.iter().any(|i| i == "GENDER"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn agent_pack_preserves_modern_standard_narration_shard_when_casting_sets_colloquial_default() {
+        let mut j = job(
+            Model { provider: OpenAiProvider::local_lm_studio(), name: "test".into() },
+            &[
+                "Sharpening slate that burns the blade for a short time.",
+                "Times are hard here, folks arrive with nothing at all.",
+            ],
+        );
+        j.accents = game_translation_lab_core::bundled_accents();
+        j.lines[0].key = "Tools.FLINTSTONE_DESC".into();
+        j.lines[1].key = "Bonebottom.BB_FIXER_GENERIC".into();
+
+        let dir = std::env::temp_dir().join(format!("gtl-agent-pack-narration-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let exported = agent_pack::export_agent_pack(&j, &dir, 50).unwrap();
+        assert_eq!(exported.shard_count, 2);
+
+        // External agent sets a colloquial default dialect in casting.json
+        std::fs::write(
+            dir.join("casting.json"),
+            serde_json::to_string_pretty(&serde_json::json!({
+                "default_accent_id": "egyptian_warm",
+                "group_accents": {},
+                "place_accents": {},
+                "priority": ["character", "group", "place"]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        // Fill item narration shard in formal modern_standard (with MSA marker + >10 words)
+        let ms_path = dir.join("shards/02_modern_standard.tsv");
+        let ms_raw = std::fs::read_to_string(&ms_path).unwrap();
+        let ms_rows: Vec<String> = ms_raw
+            .lines()
+            .enumerate()
+            .map(|(i, l)| {
+                if i == 1 {
+                    format!("{l}لوح شحذ مصنوع من الحجر المصقول الذي يسخن نصل الإبرة مؤقتا ويزيد من قوتها الآن.")
+                } else {
+                    l.to_owned()
+                }
+            })
+            .collect();
+        std::fs::write(&ms_path, ms_rows.join("\n") + "\n").unwrap();
+
+        // Fill dialogue shard in egyptian_warm
+        let dg_path = dir.join("shards/01_default.tsv");
+        let dg_raw = std::fs::read_to_string(&dg_path).unwrap();
+        let dg_rows: Vec<String> = dg_raw
+            .lines()
+            .enumerate()
+            .map(|(i, l)| {
+                if i == 1 {
+                    format!("{l}الأيام صعبة أوي يا بنتي، والناس الغلابة بيوصلوا هنا ومفيش معاهم حاجة خالص.")
+                } else {
+                    l.to_owned()
+                }
+            })
+            .collect();
+        std::fs::write(&dg_path, dg_rows.join("\n") + "\n").unwrap();
+
+        let imported = agent_pack::import_agent_pack(&j, &dir).unwrap();
+        assert_eq!(imported.imported, 2);
+        assert_eq!(imported.passed, 2);
+        assert_eq!(imported.needs_review, 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn cloud_batch_prepare_and_collect_with_dedup_and_qa() {
         use game_translation_model_provider::{
             ProviderKind,

@@ -32,6 +32,11 @@ let installStatus = null;
 let lastInstallMsg = null; // { ok: bool, text: string }
 let lastUploadInfo = null; // { pack: PackSummary, liveUrl: string }
 let installStatusSeq = 0;
+let translationMode = null; // null | "external" | "studio"
+let agentPackStatus = null;
+let agentPackStatusSeq = 0;
+let lastAgentExport = null;
+let lastAgentImport = null;
 
 const review = { filter: "all", speaker: "", page: 0, pages: 1, rows: [], total: 0, active: null };
 const editTimers = new Map();
@@ -320,10 +325,15 @@ const quietly = (command, args) =>
 
 function go(page) {
   current = page;
+  if (page === "agent-pack") translationMode = "external";
+  else if (page === "translate" && !translationMode) translationMode = "studio";
   render();
   if (page === "translate" && view.status.total > 0) loadRows();
   if ((page === "projects" || page === "publish") && view?.title && !view.file_mode) {
     refreshInstallStatus();
+  }
+  if ((page === "projects" || page === "agent-pack") && (view?.title || view?.file_mode)) {
+    refreshAgentPackStatus();
   }
   document.querySelector(`#page-${page} h1:not([hidden])`)?.focus();
 }
@@ -364,6 +374,7 @@ function render() {
   renderProjects();
   renderCast();
   renderTypes();
+  renderAgentPack();
   renderDialectLibrary();
   renderProviders();
   renderPublish();
@@ -377,7 +388,22 @@ function nextStep() {
   if (busy || status.running || status.discovering) return null;
   if (!status.total) {
     if (!title) return null;
+    if (translationMode === "external" && current !== "agent-pack") {
+      return [t("فتح حزمة الوكيل", "Open Agent Pack"), () => openExternalAgentMode()];
+    }
     return scan ? [t("استخراج النصوص", "Extract text"), () => { go("projects"); extract(); }] : null;
+  }
+  if (translationMode === "external") {
+    if (status.waiting && current !== "agent-pack") {
+      return [t("متابعة حزمة الوكيل", "Continue Agent Pack"), () => openExternalAgentMode()];
+    }
+    if (status.review && current !== "translate") {
+      return [t(`مراجعة ${number(status.review)}`, `Review ${number(status.review)}`), () => { current = "translate"; review.speaker = ""; $("search").value = ""; render(); setFilter("review", "next"); }];
+    }
+    if (status.passed && !file_mode && current !== "publish") {
+      return [t("بناء الحزمة", "Publish pack"), () => go("publish")];
+    }
+    return null;
   }
   if (!activeTranslatorModel()) return [t("اختر نموذجاً", "Set up model"), () => go("providers")];
   if (!knowledge.characters.length && !file_mode && current !== "cast") {
@@ -422,6 +448,14 @@ function renderTopAndCounters() {
   $("tb-game-name").textContent = title || (file_mode ? t("ملف واحد", "Single file") : t("اختر لعبة", "No game open"));
   $("tb-game-dot").classList.toggle("on", Boolean(title || file_mode));
 
+  const showModeSwitch = Boolean((title && (view.scan || total > 0)) || (file_mode && total > 0));
+  $("tb-mode-switcher").hidden = !showModeSwitch;
+  if (showModeSwitch) {
+    const activeMode = current === "agent-pack" ? "external" : (translationMode || (current === "translate" ? "studio" : null));
+    $("tb-mode-external").setAttribute("aria-pressed", String(activeMode === "external"));
+    $("tb-mode-studio").setAttribute("aria-pressed", String(activeMode === "studio"));
+  }
+
   $("tb-progress").hidden = total === 0;
   $("tb-counts").className = "mono-num frac";
   setText($("tb-counts"), `\u2066${number(passed)} / ${number(total)}\u2069`);
@@ -444,6 +478,8 @@ function renderTopAndCounters() {
 
   $("badge-review").hidden = !(status.review > 0);
   $("badge-review").textContent = number(status.review);
+
+  $("badge-agent-pack").hidden = !(agentPackStatus?.exists || lastAgentExport);
 
   const brokenCount = (view.accents_library?.broken_files || []).length;
   $("badge-dialects").hidden = brokenCount === 0;
@@ -478,6 +514,9 @@ function renderStatus() {
 
   $("review-empty").hidden = total > 0;
   $("review-body").hidden = total === 0;
+  if ($("review-empty-extract")) {
+    $("review-empty-extract").hidden = !(view.title && view.scan && total === 0);
+  }
   $("need-model").hidden = Boolean(activeTranslatorModel());
 
   $("translate").hidden = running;
@@ -693,6 +732,14 @@ function sync() {
   $("analyze-file").disabled = !idle || !$("file-text").value.trim();
   $("export-file").disabled = !idle || !view.source_file;
 
+  // Agent Pack sync
+  const canAgentPack = Boolean(view.status.total > 0 || view.scan);
+  if ($("ap-page-export-btn")) $("ap-page-export-btn").disabled = !idle || !canAgentPack;
+  if ($("ap-page-import-last")) $("ap-page-import-last").disabled = !idle || !canAgentPack;
+  if ($("ap-page-import-folder")) $("ap-page-import-folder").disabled = !idle || !canAgentPack;
+  if ($("ap-page-import-file")) $("ap-page-import-file").disabled = !idle || !canAgentPack;
+  if ($("ap-existing-import")) $("ap-existing-import").disabled = !idle || !canAgentPack;
+
   // Provider key add sync
   $("pv-key-add-btn").disabled = !$("pv-key-secret").value.trim();
 
@@ -743,7 +790,10 @@ function renderProjects() {
   $("file-path-wrap").hidden = !view.source_file;
   $("file-path").textContent = view.source_file ?? "";
 
-  if (!hasProject) return;
+  if (!hasProject) {
+    $("mode-chooser-card").hidden = true;
+    return;
+  }
 
   $("proj-title").firstChild.textContent = title;
   $("proj-engine").textContent = scan ? [scan.engine, scan.detail].filter(Boolean).join(" · ") : t("بدون فحص", "Unscanned");
@@ -762,7 +812,7 @@ function renderProjects() {
   }
   $("proj-text-note").textContent = extracted
     ? t("يمكنك إعادة الاستخراج عند تحديث اللعبة (يتم حفظ ترجماتك السابقة).", "You can re-extract after game updates without losing existing translations.")
-    : t("لم تُستخرج النصوص بعد. اختر لغة الأصل ثم اضغط استخراج.", "Nothing extracted yet. Choose source language and extract.");
+    : t("لم تُستخرج النصوص بعد — يمكنك الاستخراج هنا أو اختيار طريقة الترجمة أدناه مباشرة.", "Text not extracted yet — extract here or choose a translation mode below right away.");
 
   $("btn-extract").textContent = extracted ? t("إعادة الاستخراج", "Re-extract") : t("استخراج النصوص", "Extract text");
   $("btn-extract").classList.toggle("primary", !extracted);
@@ -773,6 +823,8 @@ function renderProjects() {
   $("skipped").hidden = !skipped.length;
   $("skipped-title").textContent = t(`ملفات تعذرت قراءتها (${number(skipped.length)})`, `Unread files (${number(skipped.length)})`);
   $("skipped-list").replaceChildren(...skipped.map((line) => h("li", { textContent: line })));
+
+  renderModeChooser();
 
   if (!scan) return;
   const select = $("source-language");
@@ -790,6 +842,65 @@ function renderProjects() {
     keptEnglish(),
   );
   renderInstallStatus();
+}
+
+function renderModeChooser() {
+  const card = $("mode-chooser-card");
+  if (!card) return;
+  const canChoose = Boolean(view?.title && (view.scan || view.status.total > 0));
+  card.hidden = !canChoose;
+  if (!canChoose) return;
+
+  $("mode-card-external").classList.toggle("is-selected", translationMode === "external");
+  $("mode-card-studio").classList.toggle("is-selected", translationMode === "studio");
+
+  const extPill = $("mode-ext-status-pill");
+  const arShardLabel = (n) => n === 1 ? "ملف واحد" : n === 2 ? "ملفان" : `${number(n)} ملفات`;
+  if (agentPackStatus?.exists) {
+    extPill.hidden = false;
+    extPill.className = "pill ok";
+    extPill.textContent = t(
+      `حزمة جاهزة · ${arShardLabel(agentPackStatus.shard_count)}`,
+      `Pack ready · ${number(agentPackStatus.shard_count)} shard(s)`,
+    );
+  } else if (translationMode === "external") {
+    extPill.hidden = false;
+    extPill.className = "pill accent";
+    extPill.textContent = t("المسار النشط", "Active");
+  } else {
+    extPill.hidden = true;
+  }
+
+  const trModel = activeTranslatorModel();
+  const studioPill = $("mode-studio-model-pill");
+  studioPill.className = `pill ${trModel ? "ok" : "warn"}`;
+  studioPill.textContent = trModel || t("يحتاج اختيار نموذج", "Needs model setup");
+
+  $("choose-mode-external").classList.toggle("primary", translationMode !== "studio");
+  $("choose-mode-studio").classList.toggle("primary", translationMode === "studio");
+  $("choose-mode-external").textContent = translationMode === "external"
+    ? t("متابعة حزمة الوكيل الخارجي", "Continue External Agent Pack")
+    : t("استخدام حزمة الوكيل الخارجي", "Use External Agent Pack");
+  $("choose-mode-studio").textContent = translationMode === "studio"
+    ? t("متابعة الوكيل داخل الاستوديو", "Continue In-Studio Agent")
+    : t("الدخول إلى الوكيل داخل الاستوديو", "Use In-Studio Agent");
+}
+
+function openExternalAgentMode() {
+  translationMode = "external";
+  go("agent-pack");
+}
+
+async function openStudioAgentMode({ autoExtract = false } = {}) {
+  translationMode = "studio";
+  if (autoExtract && view?.status?.total === 0 && view?.scan) {
+    await extract();
+    if (!view?.status?.total) {
+      render();
+      return;
+    }
+  }
+  go("translate");
 }
 
 function renderLangFiles() {
@@ -1750,6 +1861,367 @@ function renderTypes() {
   );
 }
 
+/* ---------- 3B. EXTERNAL AGENT PACK WORKSPACE ---------- */
+
+async function copyText(text, arMsg, enMsg) {
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    say(t(arMsg, enMsg));
+  } catch {
+    say(t("تعذر النسخ إلى الحافظة.", "Clipboard copy unavailable."));
+  }
+}
+
+async function openPackFolder(path) {
+  if (!path) return;
+  try {
+    await invoke("open_folder", { path });
+  } catch (e) {
+    showError(t("تعذر فتح المجلد", "Could not open folder"), String(e));
+  }
+}
+
+async function refreshAgentPackStatus(outDirOverride = null) {
+  if (!view?.title && !view?.file_mode) {
+    agentPackStatus = null;
+    renderAgentPack();
+    renderModeChooser();
+    return;
+  }
+  const seq = ++agentPackStatusSeq;
+  const customDir = outDirOverride ?? ($("ap-page-out-dir")?.value?.trim() || null);
+  try {
+    const st = await invoke("agent_pack_status", { outDir: customDir });
+    if (seq !== agentPackStatusSeq) return;
+    agentPackStatus = st;
+    renderAgentPack();
+    renderModeChooser();
+    renderTopAndCounters();
+  } catch {
+    if (seq !== agentPackStatusSeq) return;
+    agentPackStatus = null;
+    renderAgentPack();
+    renderModeChooser();
+  }
+}
+
+const ISSUE_LABELS = {
+  empty: ["ترجمة فارغة", "Empty translation"],
+  placeholders: ["عدم تطابق الرموز المحمية", "Placeholder mismatch"],
+  placeholder_mismatch: ["عدم تطابق الرموز المحمية", "Placeholder mismatch"],
+  caption_prefix: ["بادئة الوصف (CC) مفقودة", "Missing caption prefix"],
+  model_chatter: ["نص زائد من الوكيل", "Agent chatter"],
+  foreign_script: ["حروف غير عربية", "Foreign script"],
+  too_long: ["طويلة جداً", "Too long"],
+  cut_short: ["مقطوعة / قصيرة جداً", "Cut short"],
+  untranslated: ["غير مترجمة", "Untranslated"],
+  english_left: ["كلمات إنجليزية متبقية", "Untranslated English"],
+  missing_speaker: ["فقدان تعدد المتكلمين", "Missing speaker line"],
+  gender: ["عدم تطابق الجنس", "Gender mismatch"],
+  wrong_dialect: ["مخالفة اللهجة", "Dialect mismatch"],
+  wrong_listener: ["خطاب جنس المخاطَب", "Listener gender"],
+  dialect_name: ["ذكر اسم اللهجة", "Dialect name leaked"],
+};
+
+function issueLabel(raw) {
+  const str = String(raw || "").trim();
+  if (!str) return "";
+  const [head, ...rest] = str.split(":");
+  const key = head.trim().toLowerCase();
+  const mapped = ISSUE_LABELS[key];
+  const base = mapped ? t(...mapped) : head.replaceAll("_", " ");
+  return rest.length ? `${base}: ${rest.join(":")}` : base;
+}
+
+function statTile(label, value, cls = "") {
+  return h("div", { className: `ap-stat-tile ${cls}`.trim() },
+    h("span", { textContent: label }),
+    h("bdi", { dir: "ltr", textContent: number(value) }),
+  );
+}
+
+function renderAgentPack() {
+  const page = $("page-agent-pack");
+  if (!page || !view) return;
+  const { status, scan, title, file_mode, settings } = view;
+  const hasProject = Boolean(title || file_mode);
+  const extracted = status.total > 0;
+
+  $("ap-empty").hidden = hasProject;
+  $("ap-workspace").hidden = !hasProject;
+
+  const headerPill = $("ap-header-pill");
+  if (!hasProject) {
+    headerPill.hidden = true;
+    return;
+  }
+  headerPill.hidden = false;
+  if (extracted) {
+    headerPill.className = `pill ${status.passed === status.total ? "ok" : "accent"}`;
+    headerPill.textContent = t(
+      `${count(status.total, "line")} · ${number(status.passed)} مترجم`,
+      `${count(status.total, "line")} · ${number(status.passed)} translated`,
+    );
+  } else {
+    headerPill.className = "pill warn";
+    headerPill.textContent = t("بانتظار الاستخراج", "Ready to extract");
+  }
+
+  // Stepper state
+  const hasExport = Boolean(lastAgentExport || agentPackStatus?.exists);
+  const hasImport = Boolean(lastAgentImport || status.passed > 0);
+  const s1 = $("ap-step-ind-1"), s2 = $("ap-step-ind-2"), s3 = $("ap-step-ind-3");
+  s1.className = `ap-step ${hasExport ? "done" : "active"}`;
+  s2.className = `ap-step ${hasImport ? "done" : hasExport ? "active" : ""}`;
+  s3.className = `ap-step ${hasImport ? "active" : ""}`;
+
+  // Pre-extraction callout when text hasn't been extracted yet
+  const needExtract = !extracted && Boolean(scan);
+  $("ap-extract-callout").hidden = !needExtract;
+  if (needExtract) {
+    const sel = $("ap-source-lang");
+    const chosen = $("source-language")?.value || settings.source_lang;
+    sel.replaceChildren(...scan.languages.map((l) => option(l.code, l.code)));
+    sel.value = scan.languages.some((l) => l.code === chosen) ? chosen : (scan.languages[0]?.code || "");
+  }
+
+  // Existing pack detected banner
+  const existing = agentPackStatus?.exists ? agentPackStatus : null;
+  $("ap-existing-banner").hidden = !existing;
+  if (existing) {
+    $("ap-existing-summary").textContent = t(
+      `${number(existing.shard_count)} ملفات · ${count(existing.total_lines, "line")} (${number(existing.translated_lines)} مترجم داخل الملفات)`,
+      `${number(existing.shard_count)} shard(s) · ${count(existing.total_lines, "line")} (${number(existing.translated_lines)} translated in files)`,
+    );
+    $("ap-existing-path").textContent = existing.pack_dir || existing.default_dir || "";
+    const chips = [
+      existing.has_instructions && "INSTRUCTIONS.md ✓",
+      existing.has_validator && "validate_pack.py ✓",
+      existing.has_casting && "casting.json ✓",
+      existing.has_characters && "characters.json ✓",
+      existing.has_glossary && "glossary.json ✓",
+      existing.available_dialects?.length && t(`${number(existing.available_dialects.length)} لهجة`, `${number(existing.available_dialects.length)} dialects`),
+    ].filter(Boolean);
+    $("ap-existing-chips").replaceChildren(...chips.map((c) => h("span", { className: "pill", textContent: c })));
+    $("ap-existing-copy-prompt").hidden = !existing.agent_prompt;
+  }
+
+  // Scope dropdown labels with live counts
+  const scopeSel = $("ap-page-scope");
+  const rest = Math.max(0, status.total - status.passed - status.review - status.failed);
+  const scopeOpts = [
+    ["untranslated", extracted ? t(`غير المترجمة (${number(status.waiting || (rest + status.failed))})`, `Untranslated (${number(status.waiting || (rest + status.failed))})`) : t("السطور غير المترجمة", "Untranslated lines")],
+    ["review", extracted ? t(`تحتاج مراجعة (${number(status.review)})`, `Needs Review (${number(status.review)})`) : t("سطور تحتاج مراجعة (للإصلاح)", "Needs Review (repair)")],
+    ["all", extracted ? t(`كل السطور المحددة (${number(status.selected ?? status.total)})`, `All selected (${number(status.selected ?? status.total)})`) : t("كل السطور المحددة", "All selected lines")],
+  ];
+  const curScope = scopeSel.value || "untranslated";
+  scopeSel.replaceChildren(...scopeOpts.map(([v, label]) => option(v, label)));
+  scopeSel.value = curScope;
+
+  // Destination folder hint & reset button
+  const defaultDir = agentPackStatus?.default_dir || view.agent_pack_dir || "";
+  const customDirVal = $("ap-page-out-dir").value.trim();
+  $("ap-page-reset-out").hidden = !customDirVal;
+  $("ap-default-dir-hint").replaceChildren(
+    ...(defaultDir ? [t("المجلد الافتراضي: ", "Default folder: "), ltr(defaultDir, "path")] : []),
+  );
+
+  // Export CTA button text
+  $("ap-page-export-btn").textContent = !extracted && scan
+    ? t("استخراج النصوص وتصدير حزمة الوكيل", "Extract Text & Export Agent Pack")
+    : hasExport
+      ? t("إعادة تصدير حزمة الوكيل", "Re-export Agent Pack")
+      : t("تصدير حزمة الوكيل الآن", "Export Agent Pack");
+
+  // Export Result Panel (shows fresh export OR existing pack from disk!)
+  const shownExport = lastAgentExport || (existing ? {
+    out_dir: existing.pack_dir || existing.default_dir,
+    shard_count: existing.shard_count,
+    total_lines: existing.total_lines,
+    file_count: existing.total_export_files,
+    dialects: existing.dialects || [],
+    available_dialects: existing.available_dialects || [],
+    categories: [],
+    agent_prompt: existing.agent_prompt || "",
+    needs_casting: existing.needs_casting,
+    has_validator: existing.has_validator,
+    has_instructions: existing.has_instructions,
+    fromExisting: true,
+  } : null);
+
+  const expBox = $("ap-page-export-result");
+  expBox.hidden = !shownExport;
+  if (shownExport) {
+    $("ap-exp-headline").textContent = shownExport.fromExisting
+      ? t("بيانات الحزمة الموجودة على القرص", "Saved Agent Pack Ready")
+      : t("تم تصدير حزمة الوكيل بنجاح ✓", "Agent Pack Exported Successfully ✓");
+    const castPill = $("ap-exp-casting-pill");
+    castPill.className = `pill ${shownExport.needs_casting ? "warn" : "ok"}`;
+    castPill.textContent = shownExport.needs_casting
+      ? t("الوكيل سيقترح اللهجات ويسألك أولاً", "Agent will propose dialects first")
+      : t("الشخصيات واللهجات جاهزة", "Cast & dialects included");
+
+    $("ap-exp-stats").replaceChildren(
+      statTile(t("ملفات TSV", "TSV Shards"), shownExport.shard_count),
+      statTile(t("إجمالي السطور", "Total Lines"), shownExport.total_lines),
+      statTile(t("ملفات الحزمة", "Pack Files"), shownExport.file_count || shownExport.shard_count),
+      statTile(t("اللهجات المتاحة", "Dialects"), (shownExport.available_dialects?.length || shownExport.dialects?.length || 0)),
+    );
+
+    const catChips = (shownExport.categories || []).map((c) => {
+      const label = TYPES[c.id] ? t(...TYPES[c.id]) : c.id;
+      return h("span", { className: "pill", textContent: `${label}: ${number(c.count)}` });
+    });
+    const extraChips = [
+      shownExport.has_instructions && h("span", { className: "pill ok", textContent: "INSTRUCTIONS.md ✓" }),
+      shownExport.has_validator && h("span", { className: "pill ok", textContent: "validate_pack.py ✓" }),
+    ].filter(Boolean);
+    $("ap-exp-categories").replaceChildren(...catChips, ...extraChips);
+    $("ap-exp-path").textContent = shownExport.out_dir || "";
+
+    const prompt = shownExport.agent_prompt || "";
+    $("ap-prompt-box").hidden = !prompt;
+    $("ap-prompt-preview").textContent = prompt;
+  }
+
+  // Step 2: Upload / Import controls
+  const knownPackDir = lastAgentExport?.out_dir || (existing ? (existing.pack_dir || existing.default_dir) : "");
+  $("ap-page-import-last").hidden = !knownPackDir;
+  $("ap-last-folder-hint").hidden = !knownPackDir;
+  $("ap-last-folder-hint").textContent = knownPackDir;
+  $("ap-page-import-folder").classList.toggle("primary", !knownPackDir);
+
+  // Import Validation & Summary Panel
+  const impBox = $("ap-page-import-result");
+  impBox.hidden = !lastAgentImport;
+  if (lastAgentImport) {
+    const r = lastAgentImport;
+    const clean = r.needs_review === 0 && !(r.warnings?.length);
+    const banner = $("ap-imp-banner");
+    banner.className = `notice ${clean ? "ok" : "warn"}`;
+    banner.textContent = clean
+      ? t(`تم استيراد ${count(r.imported, "line")} بنجاح واجتازت كلها فحص الجودة ✓`, `Imported ${count(r.imported, "line")} — all passed Studio QA ✓`)
+      : t(`تم استيراد ${count(r.imported, "line")}: ${number(r.passed)} معتمدة و${number(r.needs_review)} تحتاج مراجعة.`, `Imported ${count(r.imported, "line")}: ${number(r.passed)} passed, ${number(r.needs_review)} need review.`);
+
+    $("ap-imp-stats").replaceChildren(
+      statTile(t("تم الاستيراد", "Imported"), r.imported),
+      statTile(t("معتمد (QA ✓)", "Passed QA"), r.passed, "ok"),
+      statTile(t("للمراجعة", "Needs Review"), r.needs_review, r.needs_review ? "warn" : ""),
+      statTile(t("متخطى", "Skipped"), r.skipped),
+    );
+
+    const metaChips = [];
+    if (r.characters_updated > 0) metaChips.push(h("span", { className: "pill accent", textContent: t(`شخصيات محدّثة: ${number(r.characters_updated)}`, `Characters updated: ${number(r.characters_updated)}`) }));
+    if (r.glossary_updated) metaChips.push(h("span", { className: "pill accent", textContent: t("المسرد محدّث ✓", "Glossary merged ✓") }));
+    if (r.casting_updated) metaChips.push(h("span", { className: "pill accent", textContent: t("توزيع اللهجات محدّث ✓", "Dialect casting merged ✓") }));
+    $("ap-imp-meta").hidden = !metaChips.length;
+    $("ap-imp-meta").replaceChildren(...metaChips);
+
+    const issueEntries = Object.entries(r.issue_counts || {});
+    $("ap-imp-issues").hidden = !issueEntries.length;
+    $("ap-imp-issues").replaceChildren(...issueEntries.map(([k, v]) => h("span", { className: "pill warn", textContent: `${issueLabel(k)}: ${number(v)}` })));
+
+    const flagged = r.flagged_lines || [];
+    $("ap-imp-flagged-box").hidden = !flagged.length;
+    if (flagged.length) {
+      $("ap-imp-flagged-title").textContent = t(
+        `السطور التي تحتاج مراجعة (${number(r.flagged_total || flagged.length)})`,
+        `Flagged lines needing review (${number(r.flagged_total || flagged.length)})`,
+      );
+      $("ap-imp-flagged-list").replaceChildren(...flagged.map((f) => h("li", {},
+        h("div", { className: "ap-flagged-top" },
+          ltr(f.key, "mono-num"),
+          h("span", { className: "pill warn", textContent: (f.issues || []).map(issueLabel).join(t("، ", ", ")) }),
+        ),
+        h("span", { dir: "rtl", textContent: f.translation || "" }),
+      )));
+    }
+
+    const warnings = r.warnings || [];
+    $("ap-imp-warnings-box").hidden = !warnings.length;
+    if (warnings.length) {
+      $("ap-imp-warnings-title").textContent = t(`تحذيرات الاستيراد (${number(warnings.length)})`, `Import warnings (${number(warnings.length)})`);
+      $("ap-imp-warnings-list").replaceChildren(...warnings.map((w) => h("li", { textContent: w })));
+    }
+  }
+
+  // Smooth Next Steps Continuation Bar
+  const showNext = Boolean(lastAgentImport || status.passed > 0 || status.review > 0);
+  $("ap-next-steps").hidden = !showNext;
+  if (showNext) {
+    $("ap-next-summary").textContent = status.review > 0
+      ? t(
+        `لديك ${number(status.passed)} سطر معتمد و${number(status.review)} سطر للمراجعة — راجعها أو انتقل مباشرة للبناء والنشر.`,
+        `You have ${number(status.passed)} passed lines and ${number(status.review)} flagged for review — review them or proceed to build and publish.`,
+      )
+      : t(
+        `لديك ${count(status.passed, "line")} جاهزة — يمكنك استعراضها في المحرر أو تثبيتها ونشرها مباشرة.`,
+        `${count(status.passed, "line")} ready — inspect in the editor or jump straight to direct install & publish.`,
+      );
+    $("ap-go-review").hidden = !(status.review > 0);
+    $("ap-go-review").textContent = t(`مراجعة السطور (${number(status.review)})`, `Review Flagged (${number(status.review)})`);
+    $("ap-go-cast").hidden = Boolean(file_mode);
+    $("ap-go-publish").hidden = Boolean(file_mode);
+    $("ap-go-publish").disabled = !(status.passed > 0);
+  }
+}
+
+async function exportAgentPackFromPage() {
+  if (busy) return;
+  if (view.status.total === 0 && view.scan) {
+    const lang = $("ap-source-lang")?.value || $("source-language")?.value;
+    if (!lang) return;
+    if ($("source-language")) $("source-language").value = lang;
+    await run(t("جارٍ استخراج نصوص اللعبة…", "Extracting game text…"), t("تعذر الاستخراج", "Extraction failed"), async () => {
+      view = await invoke("extract_text", { language: lang });
+      review.page = 0;
+    });
+    if (!view?.status?.total) return;
+  }
+
+  const shardLines = clamp($("ap-page-shard-lines").value, 20, 1000);
+  const outDir = $("ap-page-out-dir").value.trim() || null;
+  const scope = $("ap-page-scope").value || "untranslated";
+  const includeAllDialects = $("ap-page-all-dialects").checked;
+
+  const shardLabel = (n) => n === 1 ? t("ملف واحد", "1 shard") : n === 2 ? t("ملفان", "2 shards") : t(`${number(n)} ملفات`, `${number(n)} shards`);
+  await run(t("جارٍ تصدير حزمة الوكيل الخارجي…", "Exporting External Agent Pack…"), t("تعذر تصدير حزمة الوكيل", "Agent Pack export failed"), async () => {
+    const res = await invoke("export_agent_pack", { outDir, shardLines, scope, includeAllDialects });
+    lastAgentExport = res;
+    say(t(
+      `تم التصدير: ${shardLabel(res.shard_count)} (${count(res.total_lines, "line")}) ✓`,
+      `Exported ${shardLabel(res.shard_count)} (${count(res.total_lines, "line")}) ✓`,
+    ));
+  });
+  await refreshAgentPackStatus(lastAgentExport?.out_dir || null);
+}
+
+async function importAgentPackByPath(packPath) {
+  if (!packPath || busy) return;
+  if (view.status.total === 0 && view.scan) {
+    const lang = $("ap-source-lang")?.value || $("source-language")?.value || view.settings?.source_lang;
+    if (lang) {
+      if ($("source-language")) $("source-language").value = lang;
+      await run(t("جارٍ استخراج نصوص اللعبة قبل الاستيراد…", "Extracting game text before import…"), t("تعذر الاستخراج", "Extraction failed"), async () => {
+        view = await invoke("extract_text", { language: lang });
+        review.page = 0;
+      });
+      if (!view?.status?.total) return;
+    }
+  }
+  await run(t("جارٍ استيراد وفحص نتائج الوكيل…", "Importing & validating Agent Pack…"), t("تعذر الاستيراد", "Agent Pack import failed"), async () => {
+    const res = await invoke("import_agent_pack", { packPath });
+    lastAgentImport = res;
+    if (res.status) Object.assign(view.status, res.status);
+    say(t(
+      `تم الاستيراد: ${number(res.imported)} سطر (${number(res.passed)} معتمدة، ${number(res.needs_review)} للمراجعة) ✓`,
+      `Imported ${number(res.imported)} lines (${number(res.passed)} passed, ${number(res.needs_review)} review) ✓`,
+    ));
+  });
+  await refreshAgentPackStatus();
+}
+
 /* ---------- 4. GLOBAL DIALECT LIBRARY (ALWAYS ACCESSIBLE, COMPACT CHIPS + TABLES) ---------- */
 
 function cloneProfile(p) {
@@ -2181,11 +2653,12 @@ function renderInstallStatus() {
 
   const info = badgeInfo();
 
-  // Projects card compact bar
+  // Projects card compact bar (hide before extraction unless already installed / backed up)
   const projBar = $("proj-install-bar");
+  const showProjInstall = hasProject && (view.status.passed > 0 || st?.installed || st?.backup_files > 0);
   if (projBar) {
-    projBar.hidden = !hasProject;
-    if (hasProject) {
+    projBar.hidden = !showProjInstall;
+    if (showProjInstall) {
       $("proj-inst-badge").textContent = info.text;
       $("proj-inst-badge").className = info.cls;
       $("proj-inst-meta").textContent = info.meta;
@@ -2286,10 +2759,14 @@ function resetProject() {
   installStatus = null;
   lastInstallMsg = null;
   lastUploadInfo = null;
+  translationMode = null;
+  agentPackStatus = null;
+  lastAgentExport = null;
+  lastAgentImport = null;
   activateRow(null);
   Object.assign(review, { filter: "all", speaker: "", page: 0, pages: 1, rows: [], total: 0 });
   $("lines").replaceChildren();
-  for (const id of ["search", "cast-search", "group-search", "group-name", "place-name", "new-character", "wiki-address", "notes", "glossary"]) {
+  for (const id of ["search", "cast-search", "group-search", "group-name", "place-name", "new-character", "wiki-address", "notes", "glossary", "ap-page-out-dir"]) {
     if ($(id)) $(id).value = "";
   }
   $("cast-filter").value = "speaking";
@@ -2304,6 +2781,7 @@ async function openGame(path) {
   });
   render();
   refreshInstallStatus();
+  refreshAgentPackStatus();
 }
 
 const mayReplace = async (lang) =>
@@ -2506,6 +2984,8 @@ function connect() {
   all("[data-close-modal]").forEach((b) => b.addEventListener("click", () => $(b.dataset.closeModal).close()));
 
   on("tb-next-cta", "click", () => nextAction?.());
+  on("tb-mode-external", "click", () => openExternalAgentMode());
+  on("tb-mode-studio", "click", () => openStudioAgentMode());
   on("theme-toggle", "click", () => change("set_tuning", { patch: { theme: view.prefs.theme === "dark" ? "light" : "dark" } }));
   on("lang-toggle", "click", async () => {
     say("");
@@ -2547,6 +3027,12 @@ function connect() {
   on("btn-extract", "click", extract);
   on("btn-auto-setup", "click", autoSetup);
   on("btn-import", "click", importTranslation);
+  on("choose-mode-external", "click", () => openExternalAgentMode());
+  on("choose-mode-studio", "click", () => openStudioAgentMode({ autoExtract: true }));
+  on("review-empty-extract", "click", async () => {
+    await extract();
+    if (view?.status?.total > 0) loadRows({ page: 0 });
+  });
   on("proj-btn-install", "click", () => installDirectToGame(false));
   on("proj-btn-restore", "click", restoreDirectOriginals);
   on("open-file", "click", async () => {
@@ -2677,68 +3163,85 @@ function connect() {
   on("btn-open-log-drawer", "click", () => { $("tuning-pop").open = false; renderRunDrawer(); $("modal-run-log").showModal(); });
   on("btn-run-details", "click", () => { renderRunDrawer(); $("modal-run-log").showModal(); });
 
-  // Option B: Agent Pack Modal
-  on("btn-agent-pack", "click", () => {
-    $("ap-export-result").hidden = true;
-    $("ap-import-result").hidden = true;
-    $("modal-agent-pack").showModal();
+  // External Agent Pack Workspace (Dedicated 2-Step Page)
+  on("btn-agent-pack", "click", () => openExternalAgentMode());
+  on("ap-back-mode", "click", () => {
+    go("projects");
+    $("mode-chooser-card")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
-  on("ap-pick-out", "click", async () => {
+  on("ap-switch-to-studio", "click", () => openStudioAgentMode());
+  on("ap-source-lang", "change", (e) => {
+    if ($("source-language")) $("source-language").value = e.target.value;
+    renderLangFiles();
+  });
+  on("ap-extract-only", "click", async () => {
+    if ($("source-language") && $("ap-source-lang")?.value) {
+      $("source-language").value = $("ap-source-lang").value;
+    }
+    await extract();
+    await refreshAgentPackStatus();
+  });
+  on("ap-page-pick-out", "click", async () => {
     try {
       const dir = await invoke("pick_folder", { title: t("اختر مجلد التصدير", "Choose export folder") });
-      if (dir) $("ap-out-dir").value = dir;
+      if (dir) {
+        $("ap-page-out-dir").value = dir;
+        renderAgentPack();
+        refreshAgentPackStatus(dir);
+      }
     } catch (e) { showError(t("تعذر الاختيار", "Pick failed"), String(e)); }
   });
-  on("ap-export-btn", "click", async () => {
-    const shardLines = clamp($("ap-shard-lines").value, 20, 1000);
-    const outDir = $("ap-out-dir").value.trim() || null;
-    const scope = $("ap-scope")?.value || "untranslated";
-    const includeAllDialects = $("ap-all-dialects")?.checked ?? true;
-    await run(t("جارٍ تصدير حزمة الوكيل…", "Exporting Agent Pack…"), t("تعذر تصدير حزمة الوكيل", "Agent Pack export failed"), async () => {
-      const res = await invoke("export_agent_pack", { outDir, shardLines, scope, includeAllDialects });
-      const box = $("ap-export-result");
-      box.replaceChildren(
-        h("strong", { textContent: t(`تم التصدير: ${number(res.shard_count)} ملفات (${count(res.total_lines, "line")})`, `Exported ${number(res.shard_count)} shards (${count(res.total_lines, "line")})`) }),
-        h("small", { className: "quiet", textContent: t("يتضمن INSTRUCTIONS.md وvalidate_pack.py ومكتبة اللهجات وcasting.json.", "Includes INSTRUCTIONS.md, validate_pack.py, dialect library, and casting.json.") }),
-        ltr(res.out_dir, "path"),
-        h("div", { className: "btn-group" },
-          btn(t("نسخ الأمر للوكيل (Codex / Claude / Antigravity)", "Copy Agent Prompt"), async () => {
-            try { await navigator.clipboard.writeText(res.agent_prompt || res.out_dir); say(t("نُسخ الأمر الجاهز للوكيل.", "Agent prompt copied.")); } catch {}
-          }, { className: "btn primary xs" }),
-          btn(t("نسخ مسار المجلد", "Copy folder path"), async () => {
-            try { await navigator.clipboard.writeText(res.out_dir); say(t("نُسخ المسار.", "Path copied.")); } catch {}
-          }, { className: "btn xs" }),
-        ),
-      );
-      box.hidden = false;
-    });
+  on("ap-page-out-dir", "change", () => {
+    renderAgentPack();
+    refreshAgentPackStatus();
   });
-  const doImportAgentPack = async (isFolder) => {
-    let packPath;
+  on("ap-page-reset-out", "click", () => {
+    $("ap-page-out-dir").value = "";
+    renderAgentPack();
+    refreshAgentPackStatus(null);
+  });
+  on("ap-page-export-btn", "click", exportAgentPackFromPage);
+  on("ap-exp-open-folder", "click", () => {
+    const dir = lastAgentExport?.out_dir || agentPackStatus?.pack_dir || agentPackStatus?.default_dir;
+    openPackFolder(dir);
+  });
+  on("ap-exp-copy-path", "click", () => {
+    const dir = lastAgentExport?.out_dir || agentPackStatus?.pack_dir || agentPackStatus?.default_dir;
+    copyText(dir, "نُسخ مسار مجلد الحزمة ✓", "Pack folder path copied ✓");
+  });
+  on("ap-copy-prompt-btn", "click", () => {
+    const prompt = lastAgentExport?.agent_prompt || agentPackStatus?.agent_prompt || "";
+    copyText(prompt, "نُسخ الأمر الجاهز للوكيل الخارجي ✓", "External agent prompt copied ✓");
+  });
+  on("ap-existing-open", "click", () => openPackFolder(agentPackStatus?.pack_dir || agentPackStatus?.default_dir));
+  on("ap-existing-copy-prompt", "click", () => copyText(agentPackStatus?.agent_prompt || "", "نُسخ الأمر الجاهز للوكيل ✓", "Agent prompt copied ✓"));
+  on("ap-existing-import", "click", () => importAgentPackByPath(agentPackStatus?.pack_dir || agentPackStatus?.default_dir));
+  on("ap-page-import-last", "click", () => {
+    const dir = lastAgentExport?.out_dir || agentPackStatus?.pack_dir || agentPackStatus?.default_dir;
+    importAgentPackByPath(dir);
+  });
+  on("ap-page-import-folder", "click", async () => {
     try {
-      packPath = isFolder
-        ? await invoke("pick_folder", { title: t("اختر مجلد Agent Pack", "Choose Agent Pack folder") })
-        : await invoke("pick_file", { title: t("اختر ملف TSV", "Choose TSV file"), extensions: ["tsv"] });
-    } catch (e) { return showError(t("تعذر الاختيار", "Pick failed"), String(e)); }
-    if (!packPath) return;
-    await run(t("جارٍ استيراد وفحص نتائج الوكيل…", "Importing & validating Agent Pack…"), t("تعذر الاستيراد", "Agent Pack import failed"), async () => {
-      const res = await invoke("import_agent_pack", { packPath });
-      const metaParts = [];
-      if (res.characters_updated > 0) metaParts.push(t(`${number(res.characters_updated)} شخصية`, `${number(res.characters_updated)} character(s)`));
-      if (res.glossary_updated) metaParts.push(t("قاموس المصطلحات", "glossary"));
-      if (res.casting_updated) metaParts.push(t("توزيع اللهجات", "dialect casting"));
-      const box = $("ap-import-result");
-      box.replaceChildren(
-        h("strong", { textContent: t(`تم الاستيراد: ${number(res.imported)} سطر`, `Imported ${number(res.imported)} lines`) }),
-        h("p", { textContent: t(`معتمد: ${number(res.passed)} · للمراجعة: ${number(res.needs_review)} · متخطى: ${number(res.skipped)}`, `Passed: ${number(res.passed)} · Review: ${number(res.needs_review)} · Skipped: ${number(res.skipped)}`) }),
-        ...(metaParts.length ? [h("small", { className: "quiet", textContent: t(`تحديثات الوكيل: ${metaParts.join(" · ")}`, `Agent metadata merged: ${metaParts.join(" · ")}`) })] : []),
-        ...(res.warnings || []).slice(0, 5).map((w) => h("small", { className: "quiet", textContent: `• ${w}` })),
-      );
-      box.hidden = false;
-    });
-  };
-  on("ap-import-folder", "click", () => doImportAgentPack(true));
-  on("ap-import-file", "click", () => doImportAgentPack(false));
+      const dir = await invoke("pick_folder", { title: t("اختر مجلد الحزمة المترجمة", "Choose translated Agent Pack folder") });
+      if (dir) importAgentPackByPath(dir);
+    } catch (e) { showError(t("تعذر الاختيار", "Pick failed"), String(e)); }
+  });
+  on("ap-page-import-file", "click", async () => {
+    try {
+      const file = await invoke("pick_file", { title: t("اختر ملف TSV المترجم", "Choose translated TSV file"), extensions: ["tsv"] });
+      if (file) importAgentPackByPath(file);
+    } catch (e) { showError(t("تعذر الاختيار", "Pick failed"), String(e)); }
+  });
+  on("ap-go-review", "click", () => {
+    review.speaker = "";
+    $("search").value = "";
+    current = "translate";
+    render();
+    setFilter("review", "next");
+  });
+  on("ap-go-editor", "click", () => go("translate"));
+  on("ap-go-cast", "click", () => go("cast"));
+  on("ap-go-publish", "click", () => go("publish"));
 
   // Option C: Cloud Batch Modal & Strip
   on("btn-cloud-batch", "click", () => {
@@ -3053,11 +3556,11 @@ function connect() {
   on("catalog-url", "change", (e) => change("set_tuning", { patch: { catalog_url: e.target.value.trim() } }));
   on("catalog-token", "input", sync);
 
-  // Global Keyboard Shortcuts (Alt+1..6, Ctrl+F, Ctrl+Enter, Ctrl+Up/Down, F6, Escape)
-  const PAGES = ["projects", "cast", "translate", "dialects", "providers", "publish"];
+  // Global Keyboard Shortcuts (Alt+1..7, Ctrl+F, Ctrl+Enter, Ctrl+Up/Down, F6, Escape)
+  const PAGES = ["projects", "cast", "translate", "agent-pack", "dialects", "providers", "publish"];
   document.addEventListener("keydown", (e) => {
     if ($("ask").open) return;
-    if (e.altKey && !e.ctrlKey && /^Digit[1-6]$/.test(e.code)) {
+    if (e.altKey && !e.ctrlKey && /^Digit[1-7]$/.test(e.code)) {
       go(PAGES[Number(e.code.slice(5)) - 1]);
       return e.preventDefault();
     }
@@ -3095,6 +3598,7 @@ async function start() {
   connect();
   render();
   if (view.title && !view.file_mode) refreshInstallStatus();
+  if (view.title || view.file_mode) refreshAgentPackStatus();
   if (current === "translate" && view.status.total) loadRows();
   schedulePoll();
   try {
